@@ -294,7 +294,7 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 
 | Script | Starting point | What it does |
 |---|---|---|
-| `init.sh` | Nothing (empty target) | Scaffolds a new project via the chosen profile's `scaffold_command`, brings it into parity with that profile |
+| `init.sh` | Nothing, or a directory with no `package.json` | Scaffolds a new project via the chosen profile's `scaffold_command`, brings it into parity with that profile |
 | `update.sh` | An existing project | Re-enforces parity with the chosen profile, runs that profile's route parity check if `manifest.json` declares one |
 | `convert.sh` | A legacy gulp+nunjucks project | Inventories the legacy project for LLM-assisted conversion, then scaffolds via `init.sh` under the chosen profile |
 | `verify.sh` | A project with installed dependencies | Runs the target's `type-check` script (else `tsc -b`), `npm run build` and `npm run lint` in the target and reports PASS or FAIL for each, with source context for type errors; the completion check after `init.sh` or `update.sh` |
@@ -490,6 +490,16 @@ runs `npm install` itself once parity is applied (skipped in a dry
 run), so there's no separate install step to run afterward. Stops
 with a warning to hand-review each file in `manifest.json`'s
 `hand_authored` list.
+
+`--target` may be an existing directory that has no `package.json`, for
+example a fresh clone holding only a `LICENSE`. `init.sh` then scaffolds
+into a staging directory named `.<target-name>.init-stage.XXXXXX` beside
+the target and moves each scaffolded entry into the target. An entry
+whose name already exists in the target is kept, logged as skipped and
+discarded with the staging directory, so the target's own files are never
+overwritten by the scaffold. The profile's `always_copy` files are then
+applied as usual and do overwrite. A directory that has a `package.json`
+is refused: use `update.sh`.
 
 After `init.sh --apply`, run the verification gate. `init.sh` has
 already run `npm install`:

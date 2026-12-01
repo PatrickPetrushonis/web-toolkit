@@ -17,9 +17,13 @@ Usage: init.sh --master-config <dir> --profile <name> --target <dir> [--apply]
   --profile <name>        Which profile to apply (e.g. vite-react,
                           astro-static). Exactly one - profiles are
                           never mixed.
-  --target <dir>         Where to scaffold the new project. Must not
-                          already exist (use update.sh on an existing
-                          project instead).
+  --target <dir>         Where to scaffold the project. A directory that
+                          does not exist is created. An existing directory
+                          must hold no package.json; scaffolded files
+                          whose names already exist in it are kept as
+                          they are and skipped. A directory that holds a
+                          package.json is an existing project: use
+                          update.sh.
   --apply                Actually write changes. Without this flag,
                           init.sh reports what it would do and exits.
 EOF
@@ -29,6 +33,7 @@ MASTER_CONFIG=""
 PROFILE=""
 TARGET_DIR=""
 DRY_RUN=1
+TARGET_EXISTS=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -47,7 +52,11 @@ done
 
 resolve_profile_dir
 [[ -z "$TARGET_DIR" ]] && { echo "ERROR: --target is required" >&2; exit 1; }
-[[ -e "$TARGET_DIR" ]] && { echo "ERROR: target already exists: $TARGET_DIR (use update.sh, not init.sh, on an existing project)" >&2; exit 1; }
+if [[ -e "$TARGET_DIR" ]]; then
+    [[ -d "$TARGET_DIR" ]] || { echo "ERROR: target exists and is not a directory: $TARGET_DIR" >&2; exit 1; }
+    [[ -e "${TARGET_DIR}/package.json" ]] && { echo "ERROR: target already holds a project (package.json found): $TARGET_DIR (use update.sh, not init.sh, on an existing project)" >&2; exit 1; }
+    TARGET_EXISTS=1
+fi
 
 init_log_file "$(target_name "$TARGET_DIR").init.log"
 acquire_target_lock "$TARGET_DIR"
@@ -83,12 +92,49 @@ for i in "${!SCAFFOLD_ARGV[@]}"; do
     SCAFFOLD_ARGV[i]="${SCAFFOLD_ARGV[i]//\{target\}/$TARGET_NAME}"
 done
 
+# Scaffolds into a staging directory beside the target, then moves each
+# scaffolded entry into the existing target. An entry whose name already
+# exists in the target is kept as it is, logged as skipped and discarded
+# with the staging directory. Sets STAGE_MOVED and STAGE_SKIPPED. A failed
+# run leaves the staging directory in place and logs its path.
+scaffold_into_existing() {
+    STAGE_MOVED=0; STAGE_SKIPPED=0
+    local stage entry name
+    stage="$(mktemp -d "${TARGET_PARENT}/.${TARGET_NAME}.init-stage.XXXXXX")"
+    ( cd "$stage" && "${SCAFFOLD_ARGV[@]}" )
+    if [[ ! -d "${stage}/${TARGET_NAME}" ]]; then
+        log_error "scaffold produced no directory named ${TARGET_NAME} in: $stage"
+        exit 1
+    fi
+    # A failure inside < <(...) is not visible to set -e (see lib/common.sh);
+    # the directory was verified above, so find has nothing to fail on.
+    while IFS= read -r -d '' entry; do
+        name="$(basename -- "$entry")"
+        if [[ -e "${TARGET_DIR}/${name}" || -L "${TARGET_DIR}/${name}" ]]; then
+            log_info "SKIPPING (already exists in target): $name"
+            STAGE_SKIPPED=$(( STAGE_SKIPPED + 1 ))
+        else
+            mv -- "$entry" "${TARGET_DIR}/${name}"
+            STAGE_MOVED=$(( STAGE_MOVED + 1 ))
+        fi
+    done < <(find "${stage}/${TARGET_NAME}" -mindepth 1 -maxdepth 1 -print0)
+    rm -rf -- "$stage"
+    log_info "moved $STAGE_MOVED scaffolded entries into $TARGET_DIR, skipped $STAGE_SKIPPED"
+}
+
 SYNCED=0
 UNCHANGED=0
 
-log_info "scaffolding new project at: $TARGET_DIR (profile: $PROFILE)"
+log_info "scaffolding project at: $TARGET_DIR (profile: $PROFILE)"
 if (( DRY_RUN )); then
-    log_info "[DRY RUN] would run in $TARGET_PARENT: $(printf '%q ' "${SCAFFOLD_ARGV[@]}")"
+    if (( TARGET_EXISTS )); then
+        log_info "[DRY RUN] would run in a staging directory under $TARGET_PARENT: $(printf '%q ' "${SCAFFOLD_ARGV[@]}")"
+        log_info "[DRY RUN] would then move each scaffolded entry that is absent from $TARGET_DIR into it"
+    else
+        log_info "[DRY RUN] would run in $TARGET_PARENT: $(printf '%q ' "${SCAFFOLD_ARGV[@]}")"
+    fi
+elif (( TARGET_EXISTS )); then
+    scaffold_into_existing
 else
     ( cd "$TARGET_PARENT" && "${SCAFFOLD_ARGV[@]}" )
 fi
