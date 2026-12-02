@@ -38,7 +38,7 @@ web/
 │           │   ├── .nvmrc
 │           │   ├── scripts/check_styles.py
 │           │   ├── astro.config.mjs
-│           │   ├── src/content/config.ts
+│           │   ├── src/content.config.ts
 │           │   └── tool-roles.json
 │           └── vite-react-cloudflare/  (client-routed SPA deployed to Cloudflare)
 │               ├── manifest.json
@@ -139,7 +139,7 @@ exactly one enforced baseline per category, chosen once per project, at
   `.nvmrc` and `.github/workflows/deploy.yml` as always-copy and
   `vite.config.ts` as hand-authored; `astro-static`'s names
   `tsconfig.json`, `eslint.config.js`, `.nvmrc` and `scripts/check_styles.py` as always-copy and
-  `astro.config.mjs` and `src/content/config.ts` as hand-authored;
+  `astro.config.mjs` and `src/content.config.ts` as hand-authored;
   `vite-react-cloudflare`'s names `tsconfig.json`, `tsconfig.app.json`,
   `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`,
   `.github/workflows/deploy-cloudflare.yml` and `scripts/check_styles.py`
@@ -340,7 +340,7 @@ structural and instance-specific concerns and is therefore never
 copied, only warned about: `vite-react`'s `vite.config.ts` (the React
 plugin is structural; image processing, dev-server proxies, hardcoded
 ports, a project's own SPA-fallback plugin and its own routes are not)
-and `astro-static`'s `astro.config.mjs` plus `src/content/config.ts`
+and `astro-static`'s `astro.config.mjs` plus `src/content.config.ts`
 (the latter's content-collection schema is inherently per-project: a
 serial-fiction site's chapter frontmatter and a blog's post
 frontmatter are different shapes). Copying any of these wholesale
@@ -651,7 +651,7 @@ deliberately doesn't automate. In order:
    `.astro` component under `src/components/`. Every page that used
    that macro will import this component instead of duplicating markup.
 3. **For `astro-static` only: define the content-collection schema in
-   `src/content/config.ts` before porting any page**, if pages will be
+   `src/content.config.ts` before porting any page**, if pages will be
    stored as collection entries rather than standalone `.astro` files.
    This file is in `manifest.json`'s `hand_authored` list for exactly
    this reason: it has to exist and match your actual content shape
@@ -807,7 +807,7 @@ from, not generated output, and stays tracked.
   `hand_authored` arrays instead of a fixed `for f in tsconfig.json
   eslint.config.js .nvmrc` loop.** This is what lets `astro-static`
   declare a different hand-authored set (`astro.config.mjs` plus
-  `src/content/config.ts`, versus `vite-react`'s single
+  `src/content.config.ts`, versus `vite-react`'s single
   `vite.config.ts`) without any change to the function itself; a
   third profile with yet another file set is a manifest change, not a
   script change.
