@@ -17,8 +17,18 @@ if (( BASH_VERSINFO[0] < 4 )); then
     exit 1
 fi
 
+# Exits when the command $1 is not on PATH, naming the package that
+# provides it where the package name differs from the command name.
 require() {
-    command -v "$1" &>/dev/null || { echo "ERROR: '$1' not found on PATH" >&2; exit 1; }
+    local cmd="$1" pkg
+    command -v "$cmd" &>/dev/null && return 0
+    case "$cmd" in
+        flock)     pkg="util-linux" ;;
+        sha256sum) pkg="coreutils" ;;
+        *)         pkg="$cmd" ;;
+    esac
+    echo "ERROR: '$cmd' not found on PATH (provided by: $pkg)" >&2
+    exit 1
 }
 require node
 require npm
@@ -259,8 +269,8 @@ remove_superseded_tooling() {
     [[ -f "$roles_file" ]] || return 0
 
     jq empty "$roles_file" || {
-        log_error "tool-roles.json is not valid JSON, skipping tool-role checks: $roles_file"
-        exit 1
+        log_warn "tool-roles.json is not valid JSON, skipping tool-role checks: $roles_file"
+        return 0
     }
 
     local role
@@ -551,8 +561,8 @@ remove_superseded_patterns() {
     for re in "${patterns[@]}"; do
         [[ -z "$re" ]] && continue
         jq -n --arg re "$re" '"" | test($re)' >/dev/null 2>&1 || {
-            log_error "invalid regex in tool-roles.json (role '$role'): $re"
-            exit 1
+            log_warn "invalid regex in tool-roles.json (role '$role'), skipping it: $re"
+            continue
         }
         matched="$(jq -r --arg re "$re" '((.dependencies // {}) + (.devDependencies // {})) | keys[] | select(test($re))' "$target_dir/package.json")"
         while IFS= read -r name; do

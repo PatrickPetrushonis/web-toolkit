@@ -13,7 +13,8 @@ Usage: verify.sh --target <dir> [--install] [--context <n>]
 
   --target <dir>   Project to verify. Must already have a package.json.
   --install        Run `npm install` in the target first. Without it, the
-                   target must already have node_modules.
+                   install step still runs when the target has no
+                   node_modules.
   --context <n>    Source lines shown before and after each type error
                    (default 4).
 
@@ -132,11 +133,12 @@ run_step() {
     rm -f -- "${out:?}"
 }
 
+if (( ! INSTALL )) && [[ ! -d "$TARGET_DIR/node_modules" ]]; then
+    log_warn "node_modules not found in $TARGET_DIR - running the install step as if --install was passed"
+    INSTALL=1
+fi
 if (( INSTALL )); then
     run_step "install" npm install
-elif [[ ! -d "$TARGET_DIR/node_modules" ]]; then
-    log_error "node_modules not found in $TARGET_DIR - pass --install"
-    exit 1
 fi
 
 if jq -e '.scripts["type-check"] // empty' "${TARGET_DIR}/package.json" >/dev/null 2>&1; then

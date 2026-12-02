@@ -275,7 +275,10 @@ profile's `tool-roles.json` and applies these for every role before
 applied run a package removed here is never also logged as
 "child-only, preserved". It runs automatically as the first step of
 `apply_master_config`, so both `init.sh` and `update.sh` enforce it,
-for whichever profile was resolved.
+for whichever profile was resolved. An invalid `tool-roles.json` is logged as a warning
+and its role checks are skipped; an invalid regex in it is logged and
+skipped on its own. Neither stops the run, unlike an invalid
+`manifest.json`.
 
 **This is a maintained list, not a one-time setup, and that's expected
 rather than a gap to eventually close.** `tool-roles.json` only detects
@@ -297,7 +300,7 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 | `init.sh` | Nothing, or a directory with no `package.json` | Scaffolds a new project via the chosen profile's `scaffold_command`, brings it into parity with that profile |
 | `update.sh` | An existing project | Re-enforces parity with the chosen profile, runs that profile's route parity check if `manifest.json` declares one |
 | `convert.sh` | A legacy gulp+nunjucks project | Inventories the legacy project for LLM-assisted conversion, then scaffolds via `init.sh` under the chosen profile |
-| `verify.sh` | A project with installed dependencies | Runs the target's `type-check` script (else `tsc -b`), `npm run build` and `npm run lint` in the target and reports PASS or FAIL for each, with source context for type errors; the completion check after `init.sh` or `update.sh` |
+| `verify.sh` | An existing project; dependencies are installed first when `node_modules` is missing | Runs the target's `type-check` script (else `tsc -b`), `npm run build` and `npm run lint` in the target and reports PASS or FAIL for each, with source context for type errors; the completion check after `init.sh` or `update.sh` |
 | `inventory.sh` | A legacy gulp+nunjucks site | Read-only report of the site's git state, `package.json`, files, gulp tasks, templates, data and assets; with `--dump` it also writes the source files a port is written from |
 | `preflight.sh` | An existing project, before changing it | Applies `update.sh` to a temporary copy, verifies the copy before and after, and lists the files that would change; the real project is never written |
 
@@ -854,7 +857,7 @@ from, not generated output, and stays tracked.
 - **`verify.sh` is a fourth independent entry point**, not a step
   inside `update.sh`. `update.sh` answers whether the project matches
   the profile; `verify.sh` answers whether it still type-checks,
-  builds and lints, which needs installed dependencies and writes
+  builds and lints, which needs installed dependencies (it installs them when `node_modules` is missing) and writes
   build output, so it takes `--target` only (plus `--install`) and has
   no dry run. It shares `acquire_target_lock` with the others, so it
   cannot run during an `update.sh` against the same target, and it
