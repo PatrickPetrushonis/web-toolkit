@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Shared functions for the web-toolkit scripts (init.sh, update.sh,
-# convert.sh). Sourced, not executed directly.
+# Shared functions for the web-toolkit scripts. Sourced, not executed directly.
 #
 # Master/child policy (see README.md "Master/child relationship"): a
 # profile (master-configs/base/profiles/<name>/) is the single source
@@ -63,7 +62,7 @@ fi
 # Exits with an error if the named variable is already non-empty -
 # used to reject a repeated --master-config/--profile flag. Takes the
 # variable's name (not its value) so one helper covers both flags
-# across all three scripts. Sets nothing.
+# across the scripts. Sets nothing.
 reject_if_already_set() {
     local varname="$1" msg="$2"
     if [[ -n "${!varname}" ]]; then
@@ -81,7 +80,7 @@ reject_if_already_set() {
 # letting a later, less specific check catch an earlier problem
 # transitively. Centralized here so init.sh, update.sh, and convert.sh
 # share one implementation instead of three independent copies that
-# can silently diverge from each other (script_style_guide.md §3). Sets
+# can silently diverge from each other (style_guide_script.md §3). Sets
 # PROFILE_DIR. Callers must set MASTER_CONFIG and PROFILE before
 # calling.
 resolve_profile_dir() {
@@ -159,7 +158,7 @@ acquire_target_lock() {
 
 # Extracts the numeric Node major version from `node -v` and compares
 # it against MIN_MAJOR using arithmetic, never string comparison
-# (script_style_guide.md §12 - "v9" sorts after "v22" lexicographically).
+# (style_guide_script.md §12 - "v9" sorts after "v22" lexicographically).
 # Sets NODE_MAJOR. Exits the script if node is below MIN_MAJOR.
 check_node_version() {
     local min_major="$1"
@@ -258,7 +257,7 @@ report_package_changes() {
 # ongoing part of maintaining the master config, not a one-time setup
 # step - a role/package/file not yet listed is not detected, the same
 # way any keyword list only covers what has been added to it
-# (script_style_guide.md §6). Must run before merge_package_json reads
+# (style_guide_script.md §6). Must run before merge_package_json reads
 # target's package.json, so a package being removed here is never also
 # logged as "child-only, preserved" by report_package_changes in the
 # same run. Sets SUPERSEDED_REMOVED_COUNT. Respects DRY_RUN.
@@ -455,7 +454,7 @@ apply_master_config() {
 # each call site stays separate on purpose - copy-and-count, warn-only,
 # grep-and-count, and tool removal are different enough operations
 # that forcing them through one dispatcher would trade readable loops
-# for indirect function calls with no real gain (script_style_guide.md §3:
+# for indirect function calls with no real gain (style_guide_script.md §3:
 # don't force an abstraction when the duplication itself is cheaper
 # than the abstraction). Sets MANIFEST_ARRAY.
 read_jq_array() {
@@ -522,7 +521,7 @@ check_structural_markers() {
     done
 }
 
-# --- fold additions (web_toolkit_fold.sh) ---------------------------------
+# --- Manifest fields, superseded removals and update checks ---------------
 # Defaults for manifest-driven package.json merging. A profile's
 # manifest.json may declare "merge_fields"; without it the merge covers
 # exactly the three fields it always did. Sets MERGE_FIELDS_JSON.
@@ -729,7 +728,7 @@ backup_target() {
         -C "$(dirname -- "$canonical")" "$base"
 }
 
-# --- fold additions 2 (superseded scripts) --------------------------------
+# --- Superseded scripts ---------------------------------------------------
 # Role key superseded_scripts: exact names of the child's scripts removed
 # when a role replaces the tooling they drive (the old branch-deploy hooks
 # "predeploy" and "deploy"). Each removal logs the script's command. Scripts
@@ -760,7 +759,7 @@ remove_superseded_scripts() {
     return 0
 }
 
-# --- target_name (web_toolkit_patch_target_name.sh) ------------------------
+# --- target_name ----------------------------------------------------------
 # Prints the basename of the target's canonical path, so `--target .` or
 # `--target ..` names logs after the directory instead of ".". Works for a
 # target that does not exist yet (init.sh), using the name as given.

@@ -177,7 +177,7 @@ exactly one enforced baseline per category, chosen once per project, at
   `npm create ...` invocation `init.sh` runs, since a Vite scaffold and
   an Astro scaffold are different tools entirely) and
   `route_parity_check` (which named check, if any, `update.sh` should
-  run for this profile, see "The six scripts" below).
+  run for this profile, see "The scripts" below).
 
 ### Tool roles
 
@@ -291,11 +291,11 @@ sit there undetected, the same blind spot this file exists to close for
 the tools already listed. Keeping each profile's list current as its
 ecosystem changes is an ongoing part of maintaining that profile, the
 same way keeping `package.json`'s own pinned versions current is, not
-a defect in the mechanism itself (script_style_guide.md §6: a keyword list
+a defect in the mechanism itself (style_guide_script.md §6: a keyword list
 is only as complete as what's been added to it, and that's a real,
 accepted tradeoff of matching by name at all, not a bug to fix later).
 
-## The six scripts
+## The scripts
 
 | Script | Starting point | What it does |
 |---|---|---|
@@ -304,6 +304,7 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 | `convert.sh` | A legacy gulp+nunjucks project | Inventories the legacy project for LLM-assisted conversion, then scaffolds via `init.sh` under the chosen profile |
 | `verify.sh` | An existing project; dependencies are installed first when `node_modules` is missing | Runs the target's `type-check` script (else `tsc -b`), `npm run build` and `npm run lint` in the target and reports PASS or FAIL for each, with source context for type errors; the completion check after `init.sh` or `update.sh` |
 | `inventory.sh` | A legacy gulp+nunjucks site | Read-only report of the site's git state, `package.json`, files, gulp tasks, templates, data and assets; with `--dump` it also writes the source files a port is written from |
+| `web.sh` | One or all of the projects named in `scripts/config.sh` | Runs `update.sh`, `preflight.sh` and `verify.sh` over them and prints one summary line per project; see below |
 | `preflight.sh` | An existing project, before changing it | Applies `update.sh` to a temporary copy, verifies the copy before and after, and lists the files that would change; the real project is never written |
 
 `init.sh`, `update.sh` and `convert.sh` require both `--master-config`
@@ -381,7 +382,7 @@ hand under `vite-react`:
   route (the same layout component around every page, only the path,
   title, and data differing), generate it from a mapped array of
   `{path, title, Component, data}` instead of reproducing that block
-  once per route. Same script_style_guide.md §3 rule already cited
+  once per route. Same style_guide_script.md §3 rule already cited
   elsewhere in this README for shell duplication, just applying to a
   file this toolkit happens not to manage.
 
@@ -765,7 +766,7 @@ under `logs/` at the repo root (`web/logs/`) via `init_log_file` in
 `lib/common.sh`: never `/tmp`, and never dependent on the caller's
 current directory. This matches the same script-relative-default
 principle already applied to `.nvmrc`/master-config resolution
-elsewhere in these scripts (script_style_guide.md §4: a default output path
+elsewhere in these scripts (style_guide_script.md §4: a default output path
 should resolve relative to the script's own location, not the caller's
 cwd).
 
@@ -871,7 +872,7 @@ from, not generated output, and stays tracked.
 - **Node version checks extract the numeric major version and compare
   with `(( ))`**, never `[[ x < y ]]` string comparison: `"v9"` sorts
   after `"v22"` lexicographically, a real bug class documented in
-  `script_style_guide.md` §12.
+  `style_guide_script.md` §12.
 - **`verify.sh` is a fourth independent entry point**, not a step
   inside `update.sh`. `update.sh` answers whether the project matches
   the profile; `verify.sh` answers whether it still type-checks,

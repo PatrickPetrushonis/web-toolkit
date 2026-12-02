@@ -3,7 +3,7 @@
 # the project. Works on temporary copies (node_modules, dist and .git are
 # not copied): a baseline copy is verified as it is, a second copy gets
 # `update.sh --apply` and is verified again. The real project only gets
-# the read-only `update.sh` dry run. See README.md "The five scripts".
+# the read-only `update.sh` dry run. See README.md "The scripts".
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"

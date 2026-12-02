@@ -2,7 +2,7 @@
 # Runs the verification gate against an existing project: type check,
 # build, lint. Does not edit tracked files; like running the commands by
 # hand, it writes dist/ and node_modules/.tmp inside the target. Exits 1
-# if any step fails. See README.md "The five scripts".
+# if any step fails. See README.md "The scripts".
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
