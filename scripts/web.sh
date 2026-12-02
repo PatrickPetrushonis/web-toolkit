@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Single entry point for the web-toolkit and the web projects it manages.
+# Every command can be run from any directory. A project is named as
+# config.sh lists it, and each runs under the profile config.sh gives it.
+#
+# Usage: web.sh COMMAND [ARGS]
+#   help                                this list
+#   projects                            each project with its profile
+#   status [PROJECT...]                 branch and uncommitted changes
+#   drift [PROJECT...]                  update.sh dry run, one line each
+#   preflight [PROJECT...] [--skip-baseline]
+#                                       preflight.sh, one line each
+#   verify [PROJECT...] [--install]     verify.sh, one line each
+#   update PROJECT [--apply] [--allow-dirty]
+#                                       update.sh on one project
+#   scratch DIR                         copy the master config to DIR
+# drift, preflight and update also take --master-config DIR, which replaces
+# the toolkit's configs/base (a scratch copy, for example). Without PROJECT,
+# drift, preflight, verify and status visit every project. drift, preflight
+# and verify write each run's full output to logs/web/PROJECT.COMMAND.txt.
+# Exit status: 0 when every project succeeds; 1 when any project fails or on a
+# usage error.
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+require() { command -v "$1" &>/dev/null || die "'$1' not found on PATH"; }
+usage() { sed -n '/^# Usage:/,/^# Exit status:/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+
+(( BASH_VERSINFO[0] >= 4 )) || die "bash 4.0+ required (current: ${BASH_VERSION})"
+not_root() { (( EUID != 0 )) || die "do not run '$1' with sudo, the scripts it runs create files your user must own"; }
+
+require git
+require tar
+
+SCRIPTS_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# shellcheck source=config.sh
+source "${SCRIPTS_DIR}/config.sh"
+
+# The flags each command accepts, besides its project names.
+declare -A COMMAND_FLAGS=(
+    [projects]=""
+    [status]=""
+    [drift]="--master-config"
+    [preflight]="--master-config --skip-baseline"
+    [verify]="--install"
+    [update]="--master-config --apply --allow-dirty"
+    [scratch]=""
+)
+
+FAILED=0
+SELECTED=()
+PROJECT_DIR=""
+RUN_OUT=""
+RUN_RC=0
+
+# Parses the arguments after the command name. $1 is the command, which
+# decides the flags accepted. Sets ARG_MASTER (MASTER_CONFIG unless
+# --master-config is given), ARG_SKIP_BASELINE, ARG_INSTALL, ARG_APPLY and
+# ARG_ALLOW_DIRTY (each 0 or 1), and ARG_NAMES (the positional words).
+parse_args() {
+    local command_name="$1" arg
+    shift
+    ARG_MASTER="$MASTER_CONFIG"
+    ARG_SKIP_BASELINE=0; ARG_INSTALL=0; ARG_APPLY=0; ARG_ALLOW_DIRTY=0
+    ARG_NAMES=()
+    while (( $# > 0 )); do
+        arg="$1"
+        if [[ "$arg" == --* ]]; then
+            [[ " ${COMMAND_FLAGS[$command_name]} " == *" ${arg} "* ]] \
+                || die "'${command_name}' does not take ${arg} (see: web.sh help)"
+            case "$arg" in
+                --master-config)
+                    (( $# >= 2 )) || die "--master-config needs a directory"
+                    ARG_MASTER="$2"
+                    shift ;;
+                --skip-baseline) ARG_SKIP_BASELINE=1 ;;
+                --install)       ARG_INSTALL=1 ;;
+                --apply)         ARG_APPLY=1 ;;
+                --allow-dirty)   ARG_ALLOW_DIRTY=1 ;;
+            esac
+        else
+            ARG_NAMES+=("$arg")
+        fi
+        shift
+    done
+}
+
+# Sets SELECTED to the projects a command visits: the names given, or every
+# project in config order when none are given. Exits on a name config.sh does
+# not list.
+select_projects() {
+    SELECTED=()
+    local name
+    if (( ${#ARG_NAMES[@]} == 0 )); then
+        SELECTED=("${PROJECTS[@]}")
+        return 0
+    fi
+    for name in "${ARG_NAMES[@]}"; do
+        [[ -n "${PROJECT_PROFILE[$name]:-}" ]] || die "unknown project '${name}' (see: web.sh projects)"
+        SELECTED+=("$name")
+    done
+}
+
+# Exits unless the master config named by ARG_MASTER holds a profiles directory.
+require_master() {
+    [[ -d "${ARG_MASTER}/profiles" ]] || die "master config has no profiles directory: ${ARG_MASTER}"
+}
+
+# Exits unless the script $1 is executable; a script moved into place can
+# lose its executable bit.
+require_script() {
+    [[ -x "$1" ]] || die "not executable: $1 (run: chmod +x $1)"
+}
+
+# Sets PROJECT_DIR to the directory of project $1. Prints a FAIL line and
+# returns 1 when that directory does not exist.
+locate_project() {
+    PROJECT_DIR="${PROJECTS_DIR}/$1"
+    if [[ ! -d "$PROJECT_DIR" ]]; then
+        report FAIL "$1" "directory not found: ${PROJECT_DIR}"
+        return 1
+    fi
+}
+
+# Prints one result line: label $1, project $2, detail $3.
+report() {
+    printf '%-6s%s: %s\n' "$1" "$2" "$3"
+}
+
+# Counts one failed project. A counter assignment, not a bare (( )) statement,
+# so set -e is not tripped by a zero value.
+count_failure() {
+    FAILED=$(( FAILED + 1 ))
+}
+
+# Runs the command "$@" for project $1 under the label $2, saving its output to
+# OUT_DIR/PROJECT.LABEL.txt. Sets RUN_OUT (that file) and RUN_RC (the command's
+# exit status). A command that fails is a result here, not an error.
+run_logged() {
+    local name="$1" label="$2"
+    shift 2
+    RUN_OUT="${OUT_DIR}/${name}.${label}.txt"
+    RUN_RC=0
+    mkdir -p -- "$OUT_DIR"
+    echo "running ${label}: ${name}"
+    "$@" > "$RUN_OUT" 2>&1 || RUN_RC=$?
+}
+
+# Prints the first number that follows the summary key $1 in the saved output
+# $2 (for example "In sync"), or nothing when the key is absent.
+summary_number() {
+    sed -n "s/^  $1: *\\([0-9][0-9]*\\).*/\\1/p" "$2" | sed -n '1p'
+}
+
+# Prints the text that follows the summary key $1 in the saved output $2, from
+# the last line carrying it, or nothing when the key is absent.
+summary_text() {
+    sed -n "s/^  $1: *//p" "$2" | tail -n 1
+}
+
+# Prints the closing line for a command that visited $1 projects, and exits 1
+# when any failed.
+finish() {
+    echo
+    if (( FAILED == 0 )); then
+        echo "All $1 succeeded. Output: ${OUT_DIR}"
+    else
+        echo "${FAILED} of $1 failed. Output: ${OUT_DIR}"
+        exit 1
+    fi
+}
+
+cmd_projects() {
+    local name state
+    for name in "${PROJECTS[@]}"; do
+        state=""
+        [[ -d "${PROJECTS_DIR}/${name}" ]] || state="  (directory not found)"
+        printf '%-22s%s%s\n' "$name" "${PROJECT_PROFILE[$name]}" "$state"
+    done
+}
+
+cmd_status() {
+    local name branch dirty
+    select_projects
+    for name in "${SELECTED[@]}"; do
+        locate_project "$name" || { count_failure; continue; }
+        if ! git -C "$PROJECT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            report FAIL "$name" "not a git work tree"
+            count_failure
+            continue
+        fi
+        branch="$(git -C "$PROJECT_DIR" status --short --branch | sed -n '1s/^## //p')"
+        dirty="$(git -C "$PROJECT_DIR" status --porcelain -- . | wc -l)"
+        printf '%-22s%s, %s uncommitted\n' "$name" "$branch" "$dirty"
+    done
+    finish "${#SELECTED[@]}"
+}
+
+cmd_drift() {
+    local name in_sync drifted label
+    require_master
+    require_script "$UPDATE_SH"
+    select_projects
+    for name in "${SELECTED[@]}"; do
+        locate_project "$name" || { count_failure; continue; }
+        run_logged "$name" drift "$UPDATE_SH" \
+            --master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[$name]}" --target "$PROJECT_DIR"
+        if (( RUN_RC != 0 )); then
+            report FAIL "$name" "update.sh exit ${RUN_RC} (see ${RUN_OUT})"
+            count_failure
+            continue
+        fi
+        in_sync="$(summary_number "In sync" "$RUN_OUT")"
+        drifted="$(summary_number "Drifted" "$RUN_OUT")"
+        label="OK"
+        [[ "${drifted:-0}" == "0" ]] || label="DRIFT"
+        report "$label" "$name" "in sync ${in_sync:-?}, drifted ${drifted:-?}"
+    done
+    finish "${#SELECTED[@]}"
+}
+
+cmd_preflight() {
+    local name drifted baseline after changed
+    local flags=()
+    require_master
+    require_script "$PREFLIGHT_SH"
+    select_projects
+    if (( ARG_SKIP_BASELINE )); then
+        flags+=(--skip-baseline)
+    fi
+    for name in "${SELECTED[@]}"; do
+        locate_project "$name" || { count_failure; continue; }
+        run_logged "$name" preflight "$PREFLIGHT_SH" \
+            --master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[$name]}" --target "$PROJECT_DIR" \
+            "${flags[@]+"${flags[@]}"}"
+        drifted="$(summary_number "Drifted" "$RUN_OUT")"
+        baseline="$(summary_text "Baseline verify" "$RUN_OUT")"
+        after="$(summary_text "Verify after" "$RUN_OUT")"
+        changed="$(grep -c -E '^    (Files |Only in )' "$RUN_OUT" || true)"
+        if (( RUN_RC != 0 )) || [[ "$after" != "PASS" ]]; then
+            report FAIL "$name" "drifted ${drifted:-?}, would change ${changed} file(s), baseline ${baseline:-?}, after ${after:-?} (see ${RUN_OUT})"
+            count_failure
+        else
+            report PASS "$name" "drifted ${drifted:-?}, would change ${changed} file(s), baseline ${baseline:-?}, after ${after:-?}"
+        fi
+    done
+    finish "${#SELECTED[@]}"
+}
+
+cmd_verify() {
+    local name results
+    local flags=()
+    require_script "$VERIFY_SH"
+    select_projects
+    if (( ARG_INSTALL )); then
+        flags+=(--install)
+    fi
+    for name in "${SELECTED[@]}"; do
+        locate_project "$name" || { count_failure; continue; }
+        run_logged "$name" verify "$VERIFY_SH" --target "$PROJECT_DIR" "${flags[@]+"${flags[@]}"}"
+        results="$(grep -E '^  (PASS|FAIL)  ' "$RUN_OUT" | sed 's/^  //; s/  */ /g' | paste -sd',' - | sed 's/,/, /g')" || true
+        if (( RUN_RC != 0 )); then
+            report FAIL "$name" "${results:-no result lines} (see ${RUN_OUT})"
+            count_failure
+        else
+            report PASS "$name" "${results:-no result lines}"
+        fi
+    done
+    finish "${#SELECTED[@]}"
+}
+
+# Runs update.sh on one project with its output on the terminal. --apply
+# writes; without it the run is a dry run.
+cmd_update() {
+    local args=()
+    require_master
+    require_script "$UPDATE_SH"
+    (( ${#ARG_NAMES[@]} == 1 )) || die "'update' takes exactly one PROJECT (see: web.sh projects)"
+    select_projects
+    locate_project "${SELECTED[0]}" || exit 1
+    args=(--master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[${SELECTED[0]}]}" --target "$PROJECT_DIR")
+    if (( ARG_APPLY )); then
+        args+=(--apply)
+    fi
+    if (( ARG_ALLOW_DIRTY )); then
+        args+=(--allow-dirty)
+    fi
+    "$UPDATE_SH" "${args[@]}"
+}
+
+# Copies the master config to the directory named by the one positional word.
+# An existing path is never overwritten.
+cmd_scratch() {
+    local dir
+    (( ${#ARG_NAMES[@]} == 1 )) || die "'scratch' takes exactly one DIR"
+    dir="${ARG_NAMES[0]}"
+    [[ ! -e "$dir" ]] || die "already exists: ${dir}"
+    mkdir -p -- "$dir"
+    tar -C "$MASTER_CONFIG" -cf - . | tar -C "$dir" -xf -
+    echo "scratch master config: ${dir}"
+    echo "use it with: web.sh drift|preflight|update --master-config ${dir}"
+}
+
+(( $# >= 1 )) || { usage; exit 1; }
+COMMAND_NAME="$1"
+shift
+
+case "$COMMAND_NAME" in
+    help|-h|--help)
+        usage ;;
+    projects)
+        not_root projects
+        parse_args projects "$@"
+        (( ${#ARG_NAMES[@]} == 0 )) || die "'projects' takes no arguments (see: web.sh help)"
+        cmd_projects ;;
+    status|drift|preflight|verify|update|scratch)
+        not_root "$COMMAND_NAME"
+        parse_args "$COMMAND_NAME" "$@"
+        "cmd_${COMMAND_NAME}" ;;
+    *)
+        die "unknown command '${COMMAND_NAME}' (see: web.sh help)" ;;
+esac

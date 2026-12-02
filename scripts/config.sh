@@ -1,0 +1,41 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034  # every value is read by the script that sources this
+# Sourced by web.sh; not executable.
+# Expects SCRIPTS_DIR (the scripts/ directory) to be set by the caller.
+
+TOOLKIT_ROOT="$(cd "${SCRIPTS_DIR}/.." && pwd)"
+# The master config holds the profiles; WEB_MASTER_CONFIG points a run at a
+# scratch copy instead.
+MASTER_CONFIG="${WEB_MASTER_CONFIG:-${TOOLKIT_ROOT}/configs/base}"
+# The directory that holds the projects: the one beside the toolkit.
+PROJECTS_DIR="${WEB_PROJECTS_DIR:-$(cd "${TOOLKIT_ROOT}/.." && pwd)}"
+# Full output of every per-project run, one file per project and command.
+OUT_DIR="${WEB_OUT_DIR:-${TOOLKIT_ROOT}/logs/web}"
+
+INIT_SH="${SCRIPTS_DIR}/init.sh"
+UPDATE_SH="${SCRIPTS_DIR}/update.sh"
+PREFLIGHT_SH="${SCRIPTS_DIR}/preflight.sh"
+VERIFY_SH="${SCRIPTS_DIR}/verify.sh"
+
+# The projects the commands visit, in this order, and the one profile each
+# is managed under. A project belongs to exactly one profile.
+PROJECTS=(
+    alumni
+    eidetus
+    play-eidetus
+    petlia
+    nine-lives-ikigai
+    pat.wil.pet
+    patrick-petrushonis
+    health-protocol
+)
+declare -A PROJECT_PROFILE=(
+    [alumni]=vite-react
+    [eidetus]=vite-react
+    [play-eidetus]=vite-react
+    [petlia]=vite-react
+    [nine-lives-ikigai]=vite-react
+    [pat.wil.pet]=vite-react
+    [patrick-petrushonis]=astro-static
+    [health-protocol]=vite-react-cloudflare
+)

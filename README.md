@@ -59,6 +59,8 @@ web/
     ├── verify.sh
     ├── preflight.sh
     ├── inventory.sh
+    ├── web.sh
+    ├── config.sh
     └── lib/
         └── common.sh
 ```
@@ -318,6 +320,16 @@ trigger). They stop at local,
 reviewable file changes; publishing is a separate, manual step; see
 "Build and publish" below.
 
+`web.sh` runs `update.sh`, `preflight.sh` and `verify.sh` over one
+project or all of them. It reads `scripts/config.sh` for the projects,
+the one profile each is managed under, and the paths it uses, so it
+needs neither `--master-config` nor `--profile`. Its commands are
+`projects`, `status`, `drift` (an `update.sh` dry run), `preflight`,
+`verify`, `update` and `scratch` (a copy of the master config to
+try a profile change on); each prints one summary line per project
+and saves the full output under `logs/web/`. `web.sh help` lists
+them.
+
 `update.sh`'s route parity check (comparing `App.tsx`'s routes against
 `vite.config.ts`'s SPA-routing `routes` array) is only meaningful for a
 profile that actually has client-side routing in the first place.
@@ -467,6 +479,10 @@ is omitted below (dry run); add it to actually write anything.
 | Assess a project before changing it | `./scripts/preflight.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site` |
 | Verify a project (type check, build, lint) | `./scripts/verify.sh --target ../my-existing-site` |
 | Same, running `npm install` first | `./scripts/verify.sh --target ../my-existing-site --install` |
+| Drift of every project | `./scripts/web.sh drift` |
+| Preflight of every project | `./scripts/web.sh preflight --skip-baseline` |
+| Verify one project | `./scripts/web.sh verify PROJECT` |
+| Copy the master config to try a profile change | `./scripts/web.sh scratch /tmp/master`, then `./scripts/web.sh preflight --master-config /tmp/master` |
 
 See "Usage" below for what each command actually does; see
 "Master/child relationship" for why `--profile` isn't optional and
@@ -752,6 +768,8 @@ principle already applied to `.nvmrc`/master-config resolution
 elsewhere in these scripts (script_style_guide.md §4: a default output path
 should resolve relative to the script's own location, not the caller's
 cwd).
+
+`web.sh` saves each project's full output to `logs/web/PROJECT.COMMAND.txt`.
 
 `logs/` is created automatically on first run and is gitignored as a
 single directory entry (see `.gitignore` below) rather than as a set
