@@ -30,7 +30,7 @@ PROJECTS=(
     health-protocol
 )
 declare -A PROJECT_PROFILE=(
-    [alumni]=vite-react
+    [alumni]=vite-react-themed
     [eidetus]=vite-react-themed
     [play-eidetus]=vite-react
     [petlia]=vite-react-themed
