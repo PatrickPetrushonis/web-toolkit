@@ -31,7 +31,7 @@ PROJECTS=(
 )
 declare -A PROJECT_PROFILE=(
     [alumni]=vite-react
-    [eidetus]=vite-react
+    [eidetus]=vite-react-themed
     [play-eidetus]=vite-react
     [petlia]=vite-react
     [nine-lives-ikigai]=vite-react
