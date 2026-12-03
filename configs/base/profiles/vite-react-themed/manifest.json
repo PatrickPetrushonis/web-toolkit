@@ -1,0 +1,45 @@
+{
+  "scaffold_command": "npm create vite@latest {target} -- --template react-ts --no-interactive",
+  "always_copy": [
+    "tsconfig.json",
+    "tsconfig.app.json",
+    "tsconfig.node.json",
+    ".oxlintrc.json",
+    ".nvmrc",
+    ".github/workflows/deploy.yml",
+    "scripts/check_styles.py",
+    "src/styles/utilities/_functions.scss",
+    "src/styles/utilities/_helpers.scss",
+    "src/styles/utilities/_index.scss",
+    "src/styles/utilities/_mixins.scss",
+    "src/styles/utilities/_themes.scss",
+    "src/styles/base/_app-root.scss",
+    "src/styles/base/_base.scss",
+    "src/styles/base/_grid.scss"
+  ],
+  "hand_authored": [
+    "vite.config.ts"
+  ],
+  "structural_markers": {
+    "vite.config.ts": "@vitejs/plugin-react"
+  },
+  "merge_fields": [
+    "scripts",
+    "dependencies",
+    "devDependencies",
+    "engines",
+    "type"
+  ],
+  "requires_files": [
+    "package-lock.json"
+  ],
+  "review_patterns": [
+    {
+      "file": "vite.config.ts",
+      "pattern": "outDir",
+      "message": "the deploy workflow uploads ./dist; confirm the build output directory"
+    }
+  ],
+  "deploy_branch": "main",
+  "route_parity_check": "none"
+}

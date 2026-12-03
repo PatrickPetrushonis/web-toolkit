@@ -1,0 +1,36 @@
+@use 'mixins' as *;
+@use 'variables' as *;
+
+.mobile-only {
+  @include breakpoint($small-screen) { display: none; }
+}
+
+.hide-on-mobile {
+  display: none;
+
+  @include breakpoint($small-screen) { display: block; }
+}
+
+.hide-on-mobile__inline {
+  display: none;
+
+  @include breakpoint($small-screen) { display: inline-block; }
+}
+
+.hide {
+  display: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.center {
+  display: block !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+
+@each $side in top, right, bottom, left {
+  .marg-#{$side}-0 { margin-#{$side}: 0 !important; }
+  .pad-#{$side}-0 { padding-#{$side}: 0 !important; }
+}

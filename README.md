@@ -6,7 +6,8 @@ legacy (pre-migration). Each project is built under one **profile**: a
 self-contained baseline for one category of site (`vite-react` for
 client-routed SPAs deployed through GitHub Pages, `astro-static` for
 prerendering static-site generation, `vite-react-cloudflare` for
-client-routed SPAs deployed to Cloudflare). Profiles are never mixed;
+client-routed SPAs deployed to Cloudflare, `vite-react-themed` for
+`vite-react` with the shared SCSS library). Profiles are never mixed;
 see "Master/child relationship" below for why.
 
 ## Layout
@@ -29,6 +30,20 @@ web/
 │           │   ├── .nvmrc
 │           │   ├── vite.config.ts
 │           │   ├── tool-roles.json
+│           │   └── .github/workflows/deploy.yml
+│           ├── vite-react-themed/  (vite-react plus the shared SCSS library)
+│           │   ├── manifest.json
+│           │   ├── package.json
+│           │   ├── tsconfig.json
+│           │   ├── tsconfig.app.json
+│           │   ├── tsconfig.node.json
+│           │   ├── .oxlintrc.json
+│           │   ├── .nvmrc
+│           │   ├── vite.config.ts
+│           │   ├── tool-roles.json
+│           │   ├── scripts/check_styles.py
+│           │   ├── src/styles/utilities/  _functions, _helpers, _index, _mixins, _themes
+│           │   ├── src/styles/base/       _app-root, _base, _grid
 │           │   └── .github/workflows/deploy.yml
 │           ├── astro-static/     (prerendering static-site generation)
 │           │   ├── manifest.json
@@ -458,6 +473,25 @@ repeated here.
   `cloudflare_runbook.md`.
 - **Route parity check:** none.
 
+## vite-react-themed: baseline
+
+The `vite-react` baseline plus the shared SCSS library of the base site
+(`patrick-petrushonis`). Package versions live in
+`configs/base/profiles/vite-react-themed/package.json`; it adds
+`@fontsource/oxygen` to `vite-react`'s dependencies.
+
+- **Always-copy files:** those of `vite-react`, plus
+  `scripts/check_styles.py`, `src/styles/utilities/_functions.scss`,
+  `_helpers.scss`, `_index.scss`, `_mixins.scss`, `_themes.scss`, and
+  `src/styles/base/_app-root.scss`, `_base.scss`, `_grid.scss`. Each was
+  copied from the base site's file, except `_app-root.scss`, which exists
+  only in React sites and was copied from `pat.wil.pet`.
+- **Not in the profile:** `src/styles/utilities/_variables.scss`,
+  `src/styles/main.scss`, the `components/` partials and the site's
+  `docs/style_profile_<site>.md`. They are the site's own customization.
+- **Hand-authored, merged `package.json` fields, deploy, route parity
+  check:** as in `vite-react`.
+
 ## Quick reference
 
 Every `init.sh`, `update.sh` and `convert.sh` invocation needs
@@ -470,9 +504,11 @@ is omitted below (dry run); add it to actually write anything.
 | New `vite-react` project | `./scripts/init.sh --master-config ./configs/base --profile vite-react --target ../my-new-site` |
 | New `astro-static` project | `./scripts/init.sh --master-config ./configs/base --profile astro-static --target ../my-new-site` |
 | New `vite-react-cloudflare` project | `./scripts/init.sh --master-config ./configs/base --profile vite-react-cloudflare --target ../my-new-site` |
+| New `vite-react-themed` project | `./scripts/init.sh --master-config ./configs/base --profile vite-react-themed --target ../my-new-site` |
 | Re-sync existing `vite-react` project | `./scripts/update.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site` |
 | Re-sync existing `astro-static` project | `./scripts/update.sh --master-config ./configs/base --profile astro-static --target ../my-existing-site` |
 | Re-sync existing `vite-react-cloudflare` project | `./scripts/update.sh --master-config ./configs/base --profile vite-react-cloudflare --target ../my-existing-site` |
+| Re-sync existing `vite-react-themed` project | `./scripts/update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site` |
 | Convert legacy site to `vite-react` | `./scripts/convert.sh --source ../old-site --target ../new-site --master-config ./configs/base --profile vite-react` |
 | Convert legacy site to `astro-static` | `./scripts/convert.sh --source ../old-site --target ../new-site --master-config ./configs/base --profile astro-static` |
 | Inventory a legacy site | `./scripts/inventory.sh --target ../old-site` |

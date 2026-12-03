@@ -35,7 +35,7 @@ declare -A PROJECT_PROFILE=(
     [play-eidetus]=vite-react
     [petlia]=vite-react
     [nine-lives-ikigai]=vite-react
-    [pat.wil.pet]=vite-react
+    [pat.wil.pet]=vite-react-themed
     [patrick-petrushonis]=astro-static
     [health-protocol]=vite-react-cloudflare
 )
