@@ -45,7 +45,13 @@ declare -A PROJECT_PROFILE=(
 # The packs each project takes from its profile (the "packs" field of the
 # profile's manifest.json): one space-separated string of pack names per
 # project. A project that is absent here takes no pack.
-declare -A PROJECT_PACKS=()
+declare -A PROJECT_PACKS=(
+    [alumni]="theme"
+    [eidetus]="theme"
+    [petlia]="theme"
+    [nine-lives-ikigai]="theme"
+    [health-protocol]="theme"
+)
 
 # Sets PACK_ARGS to "--pack NAME" for each pack of project $1.
 project_pack_args() {
