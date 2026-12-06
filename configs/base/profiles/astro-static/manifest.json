@@ -8,6 +8,11 @@
   },
   "route_parity_check": "none",
   "required_lines": {
-    ".gitignore": [".env", ".env.*", "!.env.example"]
+    ".gitignore": [
+      ".env",
+      ".env.*",
+      "!.env.example",
+      "*.log"
+    ]
   }
 }
