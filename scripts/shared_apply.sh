@@ -1,20 +1,45 @@
 #!/usr/bin/env bash
-# Moves a site-specific value into a library token, so the profile file is
-# identical in every site that carries it and the site keeps its own value
-# through one line of configuration.
+# Applies one shared-library candidate to the toolkit and its sites: a change
+# that makes a file identical in every site that carries it while each site
+# keeps its own values. Each candidate is registered below and runs behind its
+# own gate; a run refuses to write unless the gate passes for every site in
+# scope and every target file is committed and unmodified.
 #
-# Candidate grid-wide-screen:
-#   base/_grid.scss gets $wide-screen, default $medium-screen (the value every
-#   site but one uses). A site that starts .flex__wide--N at another width
-#   passes it where its main.scss loads the grid.
+# Candidates:
+#   grid-wide-screen  base/_grid.scss gets $wide-screen, default $medium-screen
+#                     (the value every site but one uses). A site that starts
+#                     .flex__wide--N at another width passes it where its
+#                     main.scss loads the grid. Gate: every themed site compiles
+#                     to byte-identical CSS before and after.
 #
-# Usage: shared_apply.sh [--apply] [--sass PATH]
-#   (no flag)    dry run: prints the planned edits, compiles every themed
-#                site's stylesheet before and after, writes only the log.
-#   --apply      writes the edits when every site compiles to identical CSS and
-#                every target file is committed and unmodified.
-#   --sass PATH  the sass executable for every site; the default is each
-#                site's node_modules/.bin/sass.
+# Adding a candidate: write the functions candidate_<id>_<hook> for each hook
+# listed in HOOKS, where <id> is the candidate name with "-" written as "_",
+# and add the name to CANDIDATES. The hooks are:
+#   describe     prints one line for --list
+#   sites        prints the sites in scope, one per line
+#   state        returns 0 when the change is in place, 1 when none of it is,
+#                and ends the run with an error when only part of it is
+#   build        stages every edited file under SCRATCH and counts each failed
+#                anchor in EDIT_FAILURES
+#   show         prints the planned edits as diffs
+#   check_site   runs the gate for the site named by $1; adds to GATE_PASSED for
+#                a pass and to GATE_FAILURES for a failure
+#   targets      prints each existing file the run will overwrite, one per line
+#   summary      prints the candidate's own count lines
+#   write        copies the staged files into place and prints one line each
+#   next         prints the step to run after a write
+#
+# Usage: shared_apply.sh CANDIDATE [--apply] [--sass PATH]
+#        shared_apply.sh --list
+#   CANDIDATE    a name printed by --list.
+#   (no flag)    dry run: prints the planned edits, runs the candidate's gate on
+#                every site in scope, writes only the log.
+#   --apply      writes the edits when the gate passes for every site and every
+#                target file is committed and unmodified.
+#   --sass PATH  the sass executable for every site, for a candidate that
+#                compiles stylesheets; the default is each site's
+#                node_modules/.bin/sass.
+#   --list       prints the candidates and exits.
 # Exit status: 0 when the run succeeds or the change is already in place;
 # 1 on a refusal or error.
 set -euo pipefail
@@ -40,42 +65,23 @@ source "${SCRIPT_DIR}/config.sh"
 
 LOG_DIR="${TOOLKIT_ROOT}/logs/shared"
 LOG_FILE="${LOG_DIR}/shared_apply.log"
-PROFILE_NAME="vite-react-themed"
-GRID_REL="src/styles/base/_grid.scss"
-MAIN_REL="src/styles/main.scss"
-PROFILE_GRID="${MASTER_CONFIG}/profiles/${PROFILE_NAME}/${GRID_REL}"
+HOOKS=(describe sites state build show check_site targets summary write next)
 
-# Sites that start .flex__wide--N above $medium-screen, each with the breakpoint
-# variable (from its own utilities) that the grid takes.
-declare -A WIDE_SCREEN_OVERRIDE=(
-    [pat.wil.pet]='$large-screen'
-)
-
+CANDIDATE=""
+CAND_ID=""
+LIST_ONLY=0
 DRY_RUN=1
 SASS_BIN=""
 SCRATCH=""
-COMPILE_ERR=""
 EDIT_BAD_ANCHOR=""
-SITES_EQUAL=0
-SITES_DIFFER=0
-SITES_NO_SASS=0
-SITES_COMPILE_FAILED=0
-SITES_SKIPPED=0
 EDIT_FAILURES=0
+GATE_PASSED=0
+GATE_FAILURES=0
 UNCOMMITTED_TARGETS=0
 
 usage() { sed -n '/^# Usage:/,/^# 1 on a refusal/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 
-while (( $# > 0 )); do
-    case "$1" in
-        --apply) DRY_RUN=0; shift ;;
-        --sass)
-            (( $# >= 2 )) || die "--sass needs a path"
-            SASS_BIN="$2"; shift 2 ;;
-        -h|--help) usage; exit 0 ;;
-        *) usage >&2; die "unknown argument: $1" ;;
-    esac
-done
+# ---- shared helpers
 
 # Prints file $1 with the one occurrence of text $2 replaced by $3. Returns 1
 # when $2 does not occur exactly once. The output goes through a redirect, never
@@ -119,6 +125,23 @@ committed_clean() {
     [[ -z "$(git -C "$dir" status --porcelain -- "$name")" ]]
 }
 
+# Counts target file $1 as uncommitted when it is untracked or modified.
+check_target_committed() {
+    if ! committed_clean "$1"; then
+        echo "FAIL  not tracked or has uncommitted changes: $1"
+        UNCOMMITTED_TARGETS=$(( UNCOMMITTED_TARGETS + 1 ))
+    fi
+}
+
+# Lists the sites that carry profile $1, in config order.
+sites_on_profile() {
+    local site
+    for site in "${PROJECTS[@]}"; do
+        [[ "${PROJECT_PROFILE[$site]:-}" == "$1" ]] && echo "$site"
+    done
+    return 0
+}
+
 # Compiles stylesheet $3 into $4 with executable $1, adding load path $2 when
 # that directory exists. Sets COMPILE_ERR to the compiler's output and returns
 # the compiler's status.
@@ -133,18 +156,57 @@ compile_css() {
     return "$rc"
 }
 
-# Lists the sites that carry the profile, in config order.
-themed_sites() {
-    local site
-    for site in "${PROJECTS[@]}"; do
-        [[ "${PROJECT_PROFILE[$site]:-}" == "$PROFILE_NAME" ]] && echo "$site"
-    done
-    return 0
+# ---- candidate: grid-wide-screen
+
+PROFILE_NAME="vite-react-themed"
+GRID_REL="src/styles/base/_grid.scss"
+MAIN_REL="src/styles/main.scss"
+PROFILE_GRID="${MASTER_CONFIG}/profiles/${PROFILE_NAME}/${GRID_REL}"
+COMPILE_ERR=""
+SITES_EQUAL=0
+SITES_DIFFER=0
+SITES_NO_SASS=0
+SITES_COMPILE_FAILED=0
+SITES_SKIPPED=0
+
+# Sites that start .flex__wide--N above $medium-screen, each with the breakpoint
+# variable (from its own utilities) that the grid takes.
+declare -A WIDE_SCREEN_OVERRIDE=(
+    [pat.wil.pet]='$large-screen'
+)
+
+candidate_grid_wide_screen_describe() {
+    echo "base/_grid.scss takes a \$wide-screen token; each site keeps its own breakpoint"
+}
+
+candidate_grid_wide_screen_sites() {
+    sites_on_profile "$PROFILE_NAME"
+}
+
+# Returns 0 when the change is already in place, 1 when it is not, and exits the
+# run with an error when only part of it is.
+candidate_grid_wide_screen_state() {
+    local site var present=0 total=1
+    grep -qF -- 'wide-screen: $medium-screen !default;' "$PROFILE_GRID" && present=1
+    while IFS= read -r site; do
+        var="${WIDE_SCREEN_OVERRIDE[$site]:-}"
+        [[ -n "$var" && -f "${PROJECTS_DIR}/${site}/${MAIN_REL}" ]] || continue
+        total=$(( total + 1 ))
+        if grep -qF -- 'with ($wide-screen:' "${PROJECTS_DIR}/${site}/${MAIN_REL}"; then
+            present=$(( present + 1 ))
+        fi
+    done < <(candidate_grid_wide_screen_sites)
+    if (( present == total )); then
+        return 0
+    elif (( present == 0 )); then
+        return 1
+    fi
+    die "the change is partly in place (${present} of ${total} files); finish or undo it with git before running this"
 }
 
 # Builds the new profile grid and each override site's new main.scss under
 # SCRATCH. Counts an anchor that does not occur exactly once as an edit failure.
-build_edits() {
+candidate_grid_wide_screen_build() {
     local site var
     local grid_old_use="@use '../utilities' as *;"
     local grid_new_use="${grid_old_use}
@@ -153,6 +215,7 @@ build_edits() {
 // elsewhere passes its own width where it loads this file:
 // @use 'base/grid' with (\$wide-screen: util.\$large-screen);
 \$wide-screen: \$medium-screen !default;"
+    [[ -f "$PROFILE_GRID" ]] || die "profile grid not found: ${PROFILE_GRID}"
     if ! apply_edits "$PROFILE_GRID" "${SCRATCH}/profile_grid.scss" \
         "$grid_old_use" "$grid_new_use" \
         '// Columns from $medium-screen up. Emitted after the large set so a' \
@@ -174,12 +237,23 @@ build_edits() {
             echo "FAIL  ${site}/${MAIN_REL}: anchor not found exactly once: ${EDIT_BAD_ANCHOR}"
             EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
         fi
-    done < <(themed_sites)
+    done < <(candidate_grid_wide_screen_sites)
+}
+
+# Prints the planned edits as diffs against the current files.
+candidate_grid_wide_screen_show() {
+    local site
+    diff -u --label "$PROFILE_GRID" --label "$PROFILE_GRID (planned)" -- "$PROFILE_GRID" "${SCRATCH}/profile_grid.scss" || true
+    while IFS= read -r site; do
+        [[ -f "${SCRATCH}/main.${site}.scss" ]] || continue
+        diff -u --label "${site}/${MAIN_REL}" --label "${site}/${MAIN_REL} (planned)" -- \
+            "${PROJECTS_DIR}/${site}/${MAIN_REL}" "${SCRATCH}/main.${site}.scss" || true
+    done < <(candidate_grid_wide_screen_sites)
 }
 
 # Compiles the stylesheet of site $1 as it is and with the planned edits, and
 # counts the result: equal, different, no sass, compile failed or skipped.
-check_site() {
+candidate_grid_wide_screen_check_site() {
     local site="$1" dir bin before after rc=0
     dir="${PROJECTS_DIR}/${site}"
     if [[ ! -f "${dir}/${MAIN_REL}" || ! -f "${dir}/${GRID_REL}" ]]; then
@@ -191,6 +265,7 @@ check_site() {
     if [[ ! -x "$bin" ]]; then
         echo "FAIL  ${site}: sass not executable: ${bin}"
         SITES_NO_SASS=$(( SITES_NO_SASS + 1 ))
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
     before="${SCRATCH}/before/${site}"
@@ -206,106 +281,47 @@ check_site() {
     if (( rc != 0 )); then
         echo "FAIL  ${site}: current stylesheet does not compile: ${COMPILE_ERR}"
         SITES_COMPILE_FAILED=$(( SITES_COMPILE_FAILED + 1 ))
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
     compile_css "$bin" "${dir}/node_modules" "${after}/main.scss" "${SCRATCH}/${site}.after.css" || rc=$?
     if (( rc != 0 )); then
         echo "FAIL  ${site}: stylesheet with the edits does not compile: ${COMPILE_ERR}"
         SITES_COMPILE_FAILED=$(( SITES_COMPILE_FAILED + 1 ))
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
     if cmp -s -- "${SCRATCH}/${site}.before.css" "${SCRATCH}/${site}.after.css"; then
         echo "SAME  ${site}: compiled CSS identical"
         SITES_EQUAL=$(( SITES_EQUAL + 1 ))
+        GATE_PASSED=$(( GATE_PASSED + 1 ))
     else
         echo "DIFF  ${site}: compiled CSS differs"
         diff -u -- "${SCRATCH}/${site}.before.css" "${SCRATCH}/${site}.after.css" | head -n 40 || true
         SITES_DIFFER=$(( SITES_DIFFER + 1 ))
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
     fi
 }
 
-# Counts target file $1 as uncommitted when it is untracked or modified.
-check_target_committed() {
-    if ! committed_clean "$1"; then
-        echo "FAIL  not tracked or has uncommitted changes: $1"
-        UNCOMMITTED_TARGETS=$(( UNCOMMITTED_TARGETS + 1 ))
-    fi
-}
-
-# Prints the planned edits as diffs against the current files.
-show_edits() {
+candidate_grid_wide_screen_targets() {
     local site
-    diff -u --label "$PROFILE_GRID" --label "$PROFILE_GRID (planned)" -- "$PROFILE_GRID" "${SCRATCH}/profile_grid.scss" || true
-    while IFS= read -r site; do
-        [[ -f "${SCRATCH}/main.${site}.scss" ]] || continue
-        diff -u --label "${site}/${MAIN_REL}" --label "${site}/${MAIN_REL} (planned)" -- \
-            "${PROJECTS_DIR}/${site}/${MAIN_REL}" "${SCRATCH}/main.${site}.scss" || true
-    done < <(themed_sites)
-}
-
-# Returns 0 when the change is already in place, 1 when it is not, and exits the
-# run with an error when only part of it is.
-change_state() {
-    local site var present=0 total=1
-    grep -qF -- 'wide-screen: $medium-screen !default;' "$PROFILE_GRID" && present=1
-    while IFS= read -r site; do
-        var="${WIDE_SCREEN_OVERRIDE[$site]:-}"
-        [[ -n "$var" && -f "${PROJECTS_DIR}/${site}/${MAIN_REL}" ]] || continue
-        total=$(( total + 1 ))
-        if grep -qF -- 'with ($wide-screen:' "${PROJECTS_DIR}/${site}/${MAIN_REL}"; then
-            present=$(( present + 1 ))
-        fi
-    done < <(themed_sites)
-    if (( present == total )); then
-        return 0
-    elif (( present == 0 )); then
-        return 1
-    fi
-    die "the change is partly in place (${present} of ${total} files); finish or undo it with git before running this"
-}
-
-# Runs the candidate: edits, per-site compile comparison, and the write.
-run() {
-    local site
-    echo "== $(date '+%Y-%m-%d %H:%M:%S') shared_apply.sh grid-wide-screen ($( (( DRY_RUN )) && echo dry run || echo apply ))"
-    [[ -f "$PROFILE_GRID" ]] || die "profile grid not found: ${PROFILE_GRID}"
-    if change_state; then
-        echo "already in place: nothing to do"
-        return 0
-    fi
-    build_edits
-    if (( EDIT_FAILURES > 0 )); then
-        echo "refusing: ${EDIT_FAILURES} edit anchor(s) missing"
-        return 1
-    fi
-    show_edits
-    while IFS= read -r site; do
-        check_site "$site"
-    done < <(themed_sites)
-    check_target_committed "$PROFILE_GRID"
+    echo "$PROFILE_GRID"
     for site in "${!WIDE_SCREEN_OVERRIDE[@]}"; do
-        [[ -f "${SCRATCH}/main.${site}.scss" ]] && check_target_committed "${PROJECTS_DIR}/${site}/${MAIN_REL}"
+        [[ -f "${SCRATCH}/main.${site}.scss" ]] && echo "${PROJECTS_DIR}/${site}/${MAIN_REL}"
     done
-    echo
-    echo "--- summary"
+    return 0
+}
+
+candidate_grid_wide_screen_summary() {
     echo "sites with identical CSS:    ${SITES_EQUAL}"
     echo "sites with different CSS:    ${SITES_DIFFER}"
     echo "sites without sass:          ${SITES_NO_SASS}"
     echo "sites that did not compile:  ${SITES_COMPILE_FAILED}"
     echo "sites skipped:               ${SITES_SKIPPED}"
-    echo "uncommitted target files:    ${UNCOMMITTED_TARGETS}"
-    if (( SITES_DIFFER + SITES_NO_SASS + SITES_COMPILE_FAILED + UNCOMMITTED_TARGETS > 0 )); then
-        echo "refusing: resolve the lines above first"
-        return 1
-    fi
-    if (( SITES_EQUAL == 0 )); then
-        echo "refusing: no site was compared"
-        return 1
-    fi
-    if (( DRY_RUN )); then
-        echo "[DRY RUN] would write ${PROFILE_GRID} and each override site's ${MAIN_REL}; re-run with --apply"
-        return 0
-    fi
+}
+
+candidate_grid_wide_screen_write() {
+    local site
     cp -- "${SCRATCH}/profile_grid.scss" "$PROFILE_GRID"
     echo "wrote ${PROFILE_GRID}"
     for site in "${!WIDE_SCREEN_OVERRIDE[@]}"; do
@@ -313,8 +329,112 @@ run() {
         cp -- "${SCRATCH}/main.${site}.scss" "${PROJECTS_DIR}/${site}/${MAIN_REL}"
         echo "wrote ${PROJECTS_DIR}/${site}/${MAIN_REL}"
     done
+}
+
+candidate_grid_wide_screen_next() {
     echo "next: bash ${SCRIPT_DIR}/web.sh update <site> --apply for each site named above, then bash ${SCRIPT_DIR}/web.sh verify"
 }
+
+# ---- registry
+
+CANDIDATES=(grid-wide-screen)
+# registry end
+
+# Runs hook $1 of the selected candidate with the remaining arguments.
+candidate_call() {
+    local hook="$1"
+    shift
+    "candidate_${CAND_ID}_${hook}" "$@"
+}
+
+# Ends the run with an error unless candidate $1 is registered and defines
+# every hook; sets CAND_ID.
+select_candidate() {
+    local name="$1" known hook
+    for known in "${CANDIDATES[@]}"; do
+        [[ "$known" == "$name" ]] && CAND_ID="${name//-/_}"
+    done
+    [[ -n "$CAND_ID" ]] || die "unknown candidate: ${name} (known: ${CANDIDATES[*]})"
+    for hook in "${HOOKS[@]}"; do
+        declare -F "candidate_${CAND_ID}_${hook}" >/dev/null \
+            || die "candidate ${name} defines no hook ${hook}"
+    done
+}
+
+# Prints each candidate with its description.
+list_candidates() {
+    local name id
+    for name in "${CANDIDATES[@]}"; do
+        id="${name//-/_}"
+        printf '%-20s %s\n' "$name" "$("candidate_${id}_describe")"
+    done
+}
+
+# Runs the selected candidate: state check, build, diff, gate per site, target
+# check, and the write.
+run() {
+    local site target
+    echo "== $(date '+%Y-%m-%d %H:%M:%S') shared_apply.sh ${CANDIDATE} ($( (( DRY_RUN )) && echo dry run || echo apply ))"
+    if candidate_call state; then
+        echo "already in place: nothing to do"
+        return 0
+    fi
+    candidate_call build
+    if (( EDIT_FAILURES > 0 )); then
+        echo "refusing: ${EDIT_FAILURES} edit anchor(s) missing"
+        return 1
+    fi
+    candidate_call show
+    while IFS= read -r site; do
+        candidate_call check_site "$site"
+    done < <(candidate_call sites)
+    while IFS= read -r target; do
+        check_target_committed "$target"
+    done < <(candidate_call targets)
+    echo
+    echo "--- summary"
+    candidate_call summary
+    echo "uncommitted target files:    ${UNCOMMITTED_TARGETS}"
+    if (( GATE_FAILURES + UNCOMMITTED_TARGETS > 0 )); then
+        echo "refusing: resolve the lines above first"
+        return 1
+    fi
+    if (( GATE_PASSED == 0 )); then
+        echo "refusing: no site was compared"
+        return 1
+    fi
+    if (( DRY_RUN )); then
+        echo "[DRY RUN] would write the files named above; re-run with --apply"
+        return 0
+    fi
+    candidate_call write
+    candidate_call next
+}
+
+while (( $# > 0 )); do
+    case "$1" in
+        --apply) DRY_RUN=0; shift ;;
+        --list) LIST_ONLY=1; shift ;;
+        --sass)
+            (( $# >= 2 )) || die "--sass needs a path"
+            SASS_BIN="$2"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        -*) usage >&2; die "unknown argument: $1" ;;
+        *)
+            [[ -z "$CANDIDATE" ]] || die "one candidate per run, got ${CANDIDATE} and $1"
+            CANDIDATE="$1"; shift ;;
+    esac
+done
+
+if (( LIST_ONLY )); then
+    list_candidates
+    exit 0
+fi
+if [[ -z "$CANDIDATE" ]]; then
+    usage >&2
+    die "name a candidate (see --list)"
+fi
+select_candidate "$CANDIDATE"
 
 mkdir -p -- "$LOG_DIR"
 LOCK_HASH="$(printf '%s' "$(cd "$TOOLKIT_ROOT" && pwd -P)" | sha256sum | cut -d' ' -f1)"
