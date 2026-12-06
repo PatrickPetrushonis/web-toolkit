@@ -26,6 +26,7 @@ PROJECTS=(
     petlia
     nine-lives-ikigai
     pat.wil.pet
+    expletive-studios
     patrick-petrushonis
     health-protocol
 )
@@ -36,6 +37,7 @@ declare -A PROJECT_PROFILE=(
     [petlia]=vite-react-themed
     [nine-lives-ikigai]=vite-react-themed
     [pat.wil.pet]=vite-react-themed
+    [expletive-studios]=vite-react-themed
     [patrick-petrushonis]=astro-static
     [health-protocol]=vite-react-cloudflare
 )
