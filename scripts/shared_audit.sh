@@ -15,8 +15,11 @@
 #              bytes, write a diff against the most common variant and say
 #              whether the variants differ only in literals (diverge.tsv,
 #              diverge/*.diff)
+#   config     for each line-set file (.gitignore), list every non-blank line
+#              with the projects that hold it (config_lines.md,
+#              config_lines.tsv)
 #   report     write shared_candidates.md and shared_candidates.tsv
-#   all        inventory, files, diverge, report
+#   all        inventory, files, diverge, config, report
 #
 # A project's uncommitted changes never enter a result: files come from HEAD.
 # The tool versions come from package.json at HEAD (declared) and from the
@@ -236,7 +239,8 @@ phase_inventory() {
     # Outputs of later phases describe the previous inventory; remove them so a
     # report can never mix two inventories.
     rm -f -- "$SA_OUT_DIR"/files_exact.tsv "$SA_OUT_DIR"/files_normalized.tsv \
-        "$SA_OUT_DIR"/diverge.tsv "$SA_OUT_DIR"/shared_candidates.md "$SA_OUT_DIR"/shared_candidates.tsv \
+        "$SA_OUT_DIR"/diverge.tsv "$SA_OUT_DIR"/config_lines.md "$SA_OUT_DIR"/config_lines.tsv \
+        "$SA_OUT_DIR"/shared_candidates.md "$SA_OUT_DIR"/shared_candidates.tsv \
         "$SA_OUT_DIR"/diverge/*.diff
 }
 
@@ -272,6 +276,11 @@ phase_diverge() {
     python3 -I "$SA_HELPER" diverge --dir "$SA_OUT_DIR" --root "$SA_PROJECTS_ROOT" --toolkit "$SA_TOOLKIT_DIR"
 }
 
+phase_config() {
+    require_fresh_inventory
+    python3 -I "$SA_HELPER" config --dir "$SA_OUT_DIR" --root "$SA_PROJECTS_ROOT" --toolkit "$SA_TOOLKIT_DIR"
+}
+
 phase_report() {
     require_fresh_inventory
     python3 -I "$SA_HELPER" report --dir "$SA_OUT_DIR"
@@ -295,8 +304,9 @@ run_phase() {
         inventory) phase_inventory; summary ;;
         files) phase_files ;;
         diverge) phase_diverge ;;
+        config) phase_config ;;
         report) phase_report ;;
-        all) phase_inventory; summary; phase_files; phase_diverge; phase_report ;;
+        all) phase_inventory; summary; phase_files; phase_diverge; phase_config; phase_report ;;
         *) usage; return 1 ;;
     esac
 }

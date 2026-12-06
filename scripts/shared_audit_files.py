@@ -2,10 +2,10 @@
 """Grouping, comparison and report helper for shared_audit.sh.
 
 Reads the TSV files that `shared_audit.sh inventory` writes and writes the
-`files`, `diverge` and `report` outputs. `files` and `report` read no project
+`files`, `diverge`, `config` and `report` outputs. `files` and `report` read no project
 and run no git command, so their output is a pure function of the input files.
-`diverge` runs `git show` on committed blobs (read-only); a second run over the
-same commits is byte-identical.
+`diverge` and `config` run `git show` on committed blobs (read-only); a second
+run over the same commits is byte-identical.
 
 Input files (tab separated, no header, sorted by the caller):
   inventory.tsv  project, path, size, sha256, normalized sha256
@@ -32,7 +32,10 @@ if sys.version_info < (3, 10):
     sys.exit(f"ERROR: Python 3.10+ required (current: {sys.version.split()[0]})")
 
 PROFILE_PREFIX = "profile:"
-PHASES_PENDING = ("scss", "tokens", "ts", "deps", "config", "docs", "scripts", "dom")
+PHASES_PENDING = ("scss", "tokens", "ts", "deps", "docs", "scripts", "dom")
+# Files whose meaning is a set of lines: the config phase lists each line with
+# the projects that hold it.
+LINE_SET_FILES = (".gitignore",)
 PROFILES_REL = "configs/base/profiles"
 DIFF_LINE_CAP = 400
 NEAR_LIMIT = 20  # report rows with at most this many changed lines
@@ -224,7 +227,7 @@ def render_report(
     out: list[str] = ["# Shared candidates", ""]
     out.append(
         f"Read from the committed `HEAD` of {site_count} projects and {profile_count} profile "
-        "directories. Phases `files` and `report` only; "
+        "directories. Phases `files`, `diverge`, `config` and `report`; "
         f"not yet implemented: {', '.join(PHASES_PENDING)}."
     )
     out += ["", "## Tool inventory", ""]
@@ -408,6 +411,64 @@ def write_diverge(out_dir: Path, results: list[Divergence]) -> None:
     (out_dir / "near.diff").write_text("\n".join(near), encoding="utf-8")
 
 
+class LineSet(NamedTuple):
+    path: str
+    holders: tuple[str, ...]
+    lines: tuple[tuple[str, tuple[str, ...]], ...]  # (line, projects), most shared first
+
+
+def build_line_sets(rows: list[Row], load: Loader) -> list[LineSet]:
+    """For each line-set file, list every non-blank line with the projects that hold it.
+
+    A project whose file cannot be read as UTF-8 text is not a holder. Lines are
+    compared after trailing whitespace is removed.
+    """
+    result: list[LineSet] = []
+    for path in LINE_SET_FILES:
+        present: dict[str, list[str]] = {}
+        holders: list[str] = []
+        for project in sorted({r.project for r in rows if r.path == path}):
+            text = load(project, path)
+            if text is None:
+                continue
+            holders.append(project)
+            seen: set[str] = set()
+            for raw in text.splitlines():
+                line = raw.rstrip()
+                if line and line not in seen:
+                    seen.add(line)
+                    present.setdefault(line, []).append(project)
+        if holders:
+            ordered = sorted(present.items(), key=lambda item: (-len(item[1]), item[0]))
+            result.append(LineSet(path, tuple(holders), tuple((line, tuple(p)) for line, p in ordered)))
+    return result
+
+
+def render_line_sets(sets: list[LineSet]) -> str:
+    """Return config_lines.md: lines held by every holder, then lines held by some."""
+    out = ["# Line-set files", "",
+           "Each non-blank line of a file, with the projects that hold it. Source: committed HEAD.", ""]
+    for entry in sets:
+        total = len(entry.holders)
+        everywhere = [line for line, projects in entry.lines if len(projects) == total]
+        some = [(line, projects) for line, projects in entry.lines if len(projects) != total]
+        out += [f"## `{entry.path}`", "", f"Held by {total}: {', '.join(entry.holders)}", "",
+                f"### In all {total} ({len(everywhere)} lines)", ""]
+        out += [f"- `{line}`" for line in everywhere] or ["none"]
+        out += ["", f"### In some ({len(some)} lines)", "", "| line | holders | projects |", "|---|---|---|"]
+        for line, projects in some:
+            out.append(f"| `{line.replace('|', chr(92) + '|')}` | {len(projects)} of {total} | {', '.join(projects)} |")
+        out.append("")
+    return "\n".join(out)
+
+
+def write_line_sets(out_dir: Path, sets: list[LineSet]) -> None:
+    lines = [f"{e.path}\t{line}\t{len(projects)}\t{len(e.holders)}\t{','.join(projects)}"
+             for e in sets for line, projects in e.lines]
+    (out_dir / "config_lines.tsv").write_text("".join(f"{x}\n" for x in lines), encoding="utf-8")
+    (out_dir / "config_lines.md").write_text(render_line_sets(sets) + "\n", encoding="utf-8")
+
+
 def make_loader(root: Path, toolkit: Path) -> Loader:
     """Return a loader that reads a committed blob as UTF-8 text, or None."""
     cache: dict[tuple[str, str], str | None] = {}
@@ -479,16 +540,24 @@ def load(args: argparse.Namespace) -> tuple[list[Group], list[Group], list[list[
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("files", "diverge", "report"))
+    parser.add_argument("command", choices=("files", "diverge", "config", "report"))
     parser.add_argument("--dir", required=True, help="directory holding the inventory TSV files and the outputs")
-    parser.add_argument("--root", help="directory that holds the projects (diverge)")
-    parser.add_argument("--toolkit", help="web-toolkit directory (diverge)")
+    parser.add_argument("--root", help="directory that holds the projects (diverge, config)")
+    parser.add_argument("--toolkit", help="web-toolkit directory (diverge, config)")
     args = parser.parse_args()
     out_dir = Path(args.dir)
     exact, normalized, tools = load(args)
     if args.command == "files":
         write_files(out_dir, exact, normalized)
         print(f"files: {len(exact)} exact groups, {len(normalized)} whitespace-only groups")
+        return 0
+    if args.command == "config":
+        if not args.root or not args.toolkit:
+            sys.exit("ERROR: config needs --root and --toolkit")
+        sets = build_line_sets(read_inventory(out_dir / "inventory.tsv"),
+                               make_loader(Path(args.root), Path(args.toolkit)))
+        write_line_sets(out_dir, sets)
+        print(f"config: {sum(len(e.lines) for e in sets)} lines of {len(sets)} line-set file(s) written to config_lines.md and config_lines.tsv")
         return 0
     if args.command == "diverge":
         if not args.root or not args.toolkit:
