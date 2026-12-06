@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'EOF'
-Usage: init.sh --master-config <dir> --profile <name> --target <dir> [--apply]
+Usage: init.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
 
   --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/). Exactly one - there
@@ -24,6 +24,8 @@ Usage: init.sh --master-config <dir> --profile <name> --target <dir> [--apply]
                           they are and skipped. A directory that holds a
                           package.json is an existing project: use
                           update.sh.
+  --pack <name>          A pack the profile defines in manifest.json
+                          ("packs"), applied with the profile. Repeatable.
   --apply                Actually write changes. Without this flag,
                           init.sh reports what it would do and exits.
 EOF
@@ -43,6 +45,7 @@ while [[ $# -gt 0 ]]; do
         --profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
+        --pack)    add_pack "$2"; shift 2 ;;
         --target)  TARGET_DIR="$2"; shift 2 ;;
         --apply)   DRY_RUN=0; shift ;;
         -h|--help) usage; exit 0 ;;

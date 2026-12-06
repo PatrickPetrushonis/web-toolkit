@@ -390,6 +390,7 @@ apply_master_config() {
     APPLY_CHANGED_COUNT=0
     APPLY_UNCHANGED_COUNT=0
 
+    validate_selected_packs "$master_dir"
     load_merge_fields "$master_dir"
     remove_superseded_tooling "$master_dir" "$target_dir"
     APPLY_CHANGED_COUNT=$((APPLY_CHANGED_COUNT + SUPERSEDED_REMOVED_COUNT))
@@ -429,6 +430,33 @@ apply_master_config() {
         else
             APPLY_UNCHANGED_COUNT=$((APPLY_UNCHANGED_COUNT+1))
         fi
+    done
+
+    local pack
+    for pack in "${SELECTED_PACKS[@]+"${SELECTED_PACKS[@]}"}"; do
+        read_jq_array "$manifest" '.packs[$p].files[]?' p "$pack"
+        for f in "${MANIFEST_ARRAY[@]+"${MANIFEST_ARRAY[@]}"}"; do
+            copy_template_file "$master_dir/$f" "$target_dir/$f"
+            if (( TEMPLATE_CHANGED )); then
+                APPLY_CHANGED_COUNT=$((APPLY_CHANGED_COUNT+1))
+            else
+                APPLY_UNCHANGED_COUNT=$((APPLY_UNCHANGED_COUNT+1))
+            fi
+        done
+
+        read_jq_array "$manifest" '.packs[$p].seed[]?' p "$pack"
+        for f in "${MANIFEST_ARRAY[@]+"${MANIFEST_ARRAY[@]}"}"; do
+            if [[ -e "$target_dir/$f" ]]; then
+                APPLY_UNCHANGED_COUNT=$((APPLY_UNCHANGED_COUNT+1))
+                continue
+            fi
+            copy_template_file "$master_dir/$f" "$target_dir/$f"
+            if (( TEMPLATE_CHANGED )); then
+                APPLY_CHANGED_COUNT=$((APPLY_CHANGED_COUNT+1))
+            else
+                APPLY_UNCHANGED_COUNT=$((APPLY_UNCHANGED_COUNT+1))
+            fi
+        done
     done
 
     read_jq_array "$manifest" '.hand_authored[]?'
@@ -815,5 +843,44 @@ enforce_required_lines() {
         fi
         printf '%s\n' "${missing[@]}" >> "$target"
         log_info "appended to $target: ${missing[*]}"
+    done
+}
+
+# The packs a run takes from its profile, named with --pack. A pack is a named
+# set of files in the profile's manifest.json under "packs": "files" are copied
+# like always_copy files, "seed" files only when the project lacks them.
+SELECTED_PACKS=()
+
+# Appends pack name $1 to SELECTED_PACKS once.
+add_pack() {
+    local name="$1" existing
+    [[ -n "$name" ]] || { echo "ERROR: --pack needs a name" >&2; exit 1; }
+    for existing in "${SELECTED_PACKS[@]+"${SELECTED_PACKS[@]}"}"; do
+        [[ "$existing" == "$name" ]] && return 0
+    done
+    SELECTED_PACKS+=("$name")
+}
+
+# Sets PACK_ARGS to "--pack NAME" for each name in SELECTED_PACKS, for a script
+# that passes the selection to another one.
+build_pack_args() {
+    local name
+    PACK_ARGS=()
+    for name in "${SELECTED_PACKS[@]+"${SELECTED_PACKS[@]}"}"; do
+        PACK_ARGS+=(--pack "$name")
+    done
+}
+
+# Exits with an error when a selected pack is not defined in the manifest of
+# profile directory $1. Writes nothing.
+validate_selected_packs() {
+    local manifest="${1}/manifest.json" name
+    (( ${#SELECTED_PACKS[@]} > 0 )) || return 0
+    [[ -f "$manifest" ]] || return 0
+    for name in "${SELECTED_PACKS[@]}"; do
+        if ! jq -e --arg p "$name" '(.packs // {}) | has($p)' "$manifest" >/dev/null; then
+            log_error "pack '$name' is not defined in $manifest"
+            exit 1
+        fi
     done
 }

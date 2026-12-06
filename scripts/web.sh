@@ -204,8 +204,10 @@ cmd_drift() {
     select_projects
     for name in "${SELECTED[@]}"; do
         locate_project "$name" || { count_failure; continue; }
+        project_pack_args "$name"
         run_logged "$name" drift "$UPDATE_SH" \
-            --master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[$name]}" --target "$PROJECT_DIR"
+            --master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[$name]}" --target "$PROJECT_DIR" \
+            "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}"
         if (( RUN_RC != 0 )); then
             report FAIL "$name" "update.sh exit ${RUN_RC} (see ${RUN_OUT})"
             count_failure
@@ -231,8 +233,10 @@ cmd_preflight() {
     fi
     for name in "${SELECTED[@]}"; do
         locate_project "$name" || { count_failure; continue; }
+        project_pack_args "$name"
         run_logged "$name" preflight "$PREFLIGHT_SH" \
             --master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[$name]}" --target "$PROJECT_DIR" \
+            "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}" \
             "${flags[@]+"${flags[@]}"}"
         drifted="$(summary_number "Drifted" "$RUN_OUT")"
         baseline="$(summary_text "Baseline verify" "$RUN_OUT")"
@@ -279,7 +283,8 @@ cmd_update() {
     (( ${#ARG_NAMES[@]} == 1 )) || die "'update' takes exactly one PROJECT (see: web.sh projects)"
     select_projects
     locate_project "${SELECTED[0]}" || exit 1
-    args=(--master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[${SELECTED[0]}]}" --target "$PROJECT_DIR")
+    project_pack_args "${SELECTED[0]}"
+    args=(--master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[${SELECTED[0]}]}" --target "$PROJECT_DIR" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}")
     if (( ARG_APPLY )); then
         args+=(--apply)
     fi

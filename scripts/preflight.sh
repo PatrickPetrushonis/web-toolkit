@@ -11,12 +11,14 @@ source "${SCRIPT_DIR}/lib/common.sh"
 usage() {
     cat <<'USAGE'
 Usage: preflight.sh --master-config <dir> --profile <name> --target <dir>
-                    [--skip-baseline] [--keep]
+                    [--pack <name>]... [--skip-baseline] [--keep]
 
   --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/).
   --profile <name>        Profile to apply to the copy.
   --target <dir>         Existing project to assess. Never modified.
+  --pack <name>          A pack the profile defines in manifest.json
+                          ("packs"), applied to the copy. Repeatable.
   --skip-baseline        Skip verifying the unmodified copy.
   --keep                 Keep the temporary copies and print their paths.
 
@@ -40,6 +42,7 @@ while [[ $# -gt 0 ]]; do
         --profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
+        --pack)          add_pack "$2"; shift 2 ;;
         --target)        TARGET_DIR="$2"; shift 2 ;;
         --skip-baseline) SKIP_BASELINE=1; shift ;;
         --keep)          KEEP=1; shift ;;
@@ -87,11 +90,12 @@ run_quiet() {
     return 0
 }
 
+build_pack_args
 log_info "preflight for ${TARGET_DIR} (profile: ${PROFILE})"
 
 echo
 echo "== 1. drift of the real project (read-only)"
-run_quiet "${WORK}/drift.out" "${SCRIPT_DIR}/update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "$TARGET_DIR"
+run_quiet "${WORK}/drift.out" "${SCRIPT_DIR}/update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "$TARGET_DIR" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}"
 DRIFT_RC="$LAST_RC"
 
 BASELINE="skipped"
@@ -106,7 +110,7 @@ fi
 echo
 echo "== 3. update applied to a copy"
 copy_project "${WORK}/${NAME}.preflight"
-run_quiet "${WORK}/update.out" "${SCRIPT_DIR}/update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "${WORK}/${NAME}.preflight" --apply
+run_quiet "${WORK}/update.out" "${SCRIPT_DIR}/update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "${WORK}/${NAME}.preflight" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}" --apply
 UPDATE_RC="$LAST_RC"
 echo "  files the update changes:"
 CHANGES="$(diff -rq --exclude=node_modules --exclude=dist --exclude=.git "$TARGET_DIR" "${WORK}/${NAME}.preflight" || true)"

@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'EOF'
-Usage: update.sh --master-config <dir> --profile <name> --target <dir> [--apply]
+Usage: update.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
 
   --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/). Exactly one - there
@@ -17,6 +17,8 @@ Usage: update.sh --master-config <dir> --profile <name> --target <dir> [--apply]
   --profile <name>        Which profile to enforce. Exactly one -
                           profiles are never mixed.
   --target <dir>         Existing project to check/update.
+  --pack <name>          A pack the profile defines in manifest.json
+                          ("packs"), enforced with the profile. Repeatable.
   --apply                Write the parity-enforcing changes instead of
                           only reporting what would change.
   --allow-dirty          With --apply, proceed when the target has
@@ -39,6 +41,7 @@ while [[ $# -gt 0 ]]; do
         --profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
+        --pack)    add_pack "$2"; shift 2 ;;
         --target)  TARGET_DIR="$2"; shift 2 ;;
         --apply)   DRY_RUN=0; shift ;;
         --allow-dirty) ALLOW_DIRTY=1; shift ;;

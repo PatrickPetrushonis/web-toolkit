@@ -41,3 +41,18 @@ declare -A PROJECT_PROFILE=(
     [patrick-petrushonis]=astro-static
     [health-protocol]=vite-react-cloudflare
 )
+
+# The packs each project takes from its profile (the "packs" field of the
+# profile's manifest.json): one space-separated string of pack names per
+# project. A project that is absent here takes no pack.
+declare -A PROJECT_PACKS=()
+
+# Sets PACK_ARGS to "--pack NAME" for each pack of project $1.
+project_pack_args() {
+    local name="$1" pack
+    PACK_ARGS=()
+    # shellcheck disable=SC2086  # the value is a list of names, split on purpose
+    for pack in ${PROJECT_PACKS[$name]:-}; do
+        PACK_ARGS+=(--pack "$pack")
+    done
+}

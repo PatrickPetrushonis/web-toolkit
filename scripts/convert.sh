@@ -11,7 +11,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'EOF'
-Usage: convert.sh --source <dir> --target <dir> --master-config <dir> --profile <name> [--apply]
+Usage: convert.sh --source <dir> --target <dir> --master-config <dir> --profile <name> [--pack <name>]... [--apply]
 
   --source <dir>         Root of the legacy gulp+nunjucks project.
   --target <dir>         Where to scaffold the new project (must not
@@ -22,6 +22,8 @@ Usage: convert.sh --source <dir> --target <dir> --master-config <dir> --profile 
                           source of truth, not a stack.
   --profile <name>        Which profile init.sh should apply to the
                           scaffolded target. Exactly one.
+  --pack <name>          A pack the profile defines in manifest.json
+                          ("packs"), passed through to init.sh. Repeatable.
   --apply                Actually write the inventory file, dump the
                           source files (inventory.sh --dump) and scaffold
                           the target project. Without it, convert.sh
@@ -45,6 +47,7 @@ while [[ $# -gt 0 ]]; do
         --profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
+        --pack)    add_pack "$2"; shift 2 ;;
         --apply)   DRY_RUN=0; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
@@ -165,5 +168,6 @@ echo "conversion pass per-page using this inventory. See README.md."
 
 if (( ! DRY_RUN )); then
     log_info "scaffolding target project via init.sh (profile: $PROFILE)"
-    "${SCRIPT_DIR}/init.sh" --target "$TARGET_DIR" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --apply
+    build_pack_args
+    "${SCRIPT_DIR}/init.sh" --target "$TARGET_DIR" --master-config "$MASTER_CONFIG" --profile "$PROFILE" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}" --apply
 fi
