@@ -481,8 +481,7 @@ repeated here.
 
 The `vite-react` baseline plus the shared SCSS library of the base site
 (`patrick-petrushonis`). Package versions live in
-`configs/base/profiles/vite-react-themed/package.json`; it adds
-`@fontsource/oxygen` to `vite-react`'s dependencies.
+`configs/base/profiles/vite-react-themed/package.json`.
 
 - **Always-copy files:** those of `vite-react`, plus
   `scripts/check_styles.py`, `src/styles/utilities/_functions.scss`,
