@@ -187,7 +187,11 @@ exactly one enforced baseline per category, chosen once per project, at
   (`main`); `update.sh` compares it with the target's default branch
   (`origin/HEAD`, else the checked-out branch), counts a mismatch as
   drift, and refuses `--apply` until it is fixed, since the workflow
-  would never trigger.
+  would never trigger. `required_lines`: a map from a project file to
+  lines the file must contain (every profile requires `.env`, `.env.*`
+  and `!.env.example` in `.gitignore`); `update.sh` and `init.sh`
+  append each missing line after the file's existing content, keep
+  every other line, and count a file with a missing line as drift.
 - `manifest.json` also declares `scaffold_command` (the actual
   `npm create ...` invocation `init.sh` runs, since a Vite scaffold and
   an Astro scaffold are different tools entirely) and
@@ -539,7 +543,9 @@ for `astro-static`), then brings `package.json` into parity (the
 profile's scripts/dependencies win, child-only keys, none yet on a
 fresh scaffold, would be preserved) and overwrites every file in the
 profile's `manifest.json` `always_copy` list with the profile's
-versions. The scaffold tool ships its own default config files;
+versions, and appends each line the manifest's `required_lines` names
+that a file lacks (the `.env` lines in `.gitignore`). The scaffold tool
+ships its own default config files;
 `copy_template_file` always overwrites rather than skipping on an
 existing file, so the profile's versions replace them. `init.sh` then
 runs `npm install` itself once parity is applied (skipped in a dry
@@ -595,7 +601,7 @@ pinned `astro` `^7.4.13`, a fresh `astro-static` project passed
 
 Run without `--apply` first; it reports what's out of parity (which
 `package.json` keys the profile would force to a different value,
-which `always_copy` files don't byte-for-byte match the profile, and, for a profile whose `manifest.json` declares one, the route parity
+which `always_copy` files don't byte-for-byte match the profile, which `required_lines` entries a project file lacks, and, for a profile whose `manifest.json` declares one, the route parity
 check) without writing
 anything. Add `--apply` to actually write the parity-enforcing changes.
 `update.sh` does not run `npm install`; after `--apply`, run it in the
@@ -929,7 +935,7 @@ from, not generated output, and stays tracked.
   on the real target because the `update.sh` dry run takes its own.
 - **New checks are manifest and tool-role data, not code per
   profile.** `merge_fields`, `requires_files`, `review_patterns`,
-  `deploy_branch` and the role keys above are read by shared functions
+  `deploy_branch`, `required_lines` and the role keys above are read by shared functions
   in `lib/common.sh`; a profile without them behaves as before, which
   is why `astro-static` needed no change beyond its `always_copy`
   list.
