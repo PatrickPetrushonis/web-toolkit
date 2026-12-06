@@ -34,6 +34,27 @@
   ],
   "deploy_branch": "main",
   "route_parity_check": "none",
+  "packs": {
+    "theme": {
+      "files": [
+        "src/components/ThemeToggle.tsx",
+        "src/utils/theme.ts"
+      ],
+      "seed": [
+        "src/utils/theme.config.ts"
+      ]
+    },
+    "scroll": {
+      "files": [
+        "src/components/ScrollToTop.tsx",
+        "src/hooks/useScrolledPast.ts",
+        "src/utils/scrollToTop.ts"
+      ],
+      "seed": [
+        "public/app/img/icon-arrow-up.svg"
+      ]
+    }
+  },
   "required_lines": {
     ".gitignore": [
       ".env",
