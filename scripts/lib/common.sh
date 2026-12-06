@@ -771,3 +771,49 @@ target_name() {
         basename -- "$target"
     fi
 }
+
+# Appends the lines a profile requires to the project files they are listed
+# for. The manifest's required_lines maps a file path to an array of lines; a
+# line that already occurs in the file as a whole line is left alone, and every
+# missing line goes after the existing content, which keeps a negation such as
+# !.env.example after the pattern it undoes. $1 is the profile directory and $2
+# the project directory. Sets REQUIRED_LINES_CHANGED (files that lacked a line)
+# and REQUIRED_LINES_UNCHANGED (files that had every line). Honors DRY_RUN.
+enforce_required_lines() {
+    local manifest="${1}/manifest.json" target_dir="$2"
+    local file target line
+    local files=() lines=() missing=()
+    REQUIRED_LINES_CHANGED=0
+    REQUIRED_LINES_UNCHANGED=0
+    [[ -f "$manifest" ]] || return 0
+    jq empty "$manifest" || { log_error "manifest.json is not valid JSON: $manifest"; exit 1; }
+    read_jq_array "$manifest" '(.required_lines // {}) | keys[]'
+    files=("${MANIFEST_ARRAY[@]+"${MANIFEST_ARRAY[@]}"}")
+    for file in "${files[@]+"${files[@]}"}"; do
+        target="${target_dir}/${file}"
+        read_jq_array "$manifest" '.required_lines[$f][]' f "$file"
+        lines=("${MANIFEST_ARRAY[@]+"${MANIFEST_ARRAY[@]}"}")
+        missing=()
+        for line in "${lines[@]+"${lines[@]}"}"; do
+            if [[ ! -f "$target" ]] || ! grep -qxF -- "$line" "$target"; then
+                missing+=("$line")
+            fi
+        done
+        if (( ${#missing[@]} == 0 )); then
+            log_info "required lines present: $target"
+            REQUIRED_LINES_UNCHANGED=$(( REQUIRED_LINES_UNCHANGED + 1 ))
+            continue
+        fi
+        REQUIRED_LINES_CHANGED=$(( REQUIRED_LINES_CHANGED + 1 ))
+        if (( DRY_RUN )); then
+            log_info "[DRY RUN] would append to $target: ${missing[*]}"
+            continue
+        fi
+        # A last line without a newline would join the first appended line.
+        if [[ -s "$target" && -n "$(tail -c 1 "$target")" ]]; then
+            printf '\n' >> "$target"
+        fi
+        printf '%s\n' "${missing[@]}" >> "$target"
+        log_info "appended to $target: ${missing[*]}"
+    done
+}

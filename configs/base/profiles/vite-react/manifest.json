@@ -32,5 +32,8 @@
     }
   ],
   "deploy_branch": "main",
-  "route_parity_check": "none"
+  "route_parity_check": "none",
+  "required_lines": {
+    ".gitignore": [".env", ".env.*", "!.env.example"]
+  }
 }

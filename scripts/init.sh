@@ -145,6 +145,7 @@ fi
 # rather than skipping on an existing file.
 log_info "applying profile: $PROFILE_DIR"
 apply_master_config "$PROFILE_DIR" "$TARGET_DIR"
+enforce_required_lines "$PROFILE_DIR" "$TARGET_DIR"
 SYNCED=$((SYNCED + APPLY_CHANGED_COUNT))
 UNCHANGED=$((UNCHANGED + APPLY_UNCHANGED_COUNT))
 
