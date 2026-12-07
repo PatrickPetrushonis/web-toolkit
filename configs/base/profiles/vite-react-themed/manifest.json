@@ -61,6 +61,18 @@
       "seed": [
         "public/app/img/icon-arrow-up.svg"
       ]
+    },
+    "section": {
+      "files": [
+        "src/components/PageSection.tsx"
+      ],
+      "seed": []
+    },
+    "layout": {
+      "files": [
+        "src/hooks/useElementHeight.ts"
+      ],
+      "seed": []
     }
   },
   "required_lines": {
