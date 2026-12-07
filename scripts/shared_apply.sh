@@ -28,6 +28,12 @@
 #                     PROJECT_PACKS. The pack file is already the site's own
 #                     file, so only config.sh changes. Gate: the site holds the
 #                     pack's file and its content equals the pack's copy.
+#   footer            eidetus, petlia and health-protocol take the footer pack:
+#                     the shared Footer.tsx, which imports FOOTER_LINE_ONE and
+#                     FOOTER_LINE_TWO from a site-owned utils/footer.config.ts
+#                     written here from each site's current text; each site is
+#                     listed in PROJECT_PACKS. Gate: the site's Footer.tsx equals
+#                     the pack's copy apart from those two lines of text.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -872,9 +878,237 @@ candidate_layout_summary() { listing_summary "${#LAYOUT_SITES[@]}"; }
 candidate_layout_write() { listing_write; }
 candidate_layout_next() { listing_next; }
 
+# ---- candidate: footer
+
+FOOTER_PACK="footer"
+FOOTER_REL="src/components/Footer.tsx"
+FOOTER_CONFIG_REL="src/utils/footer.config.ts"
+FOOTER_SITES=(eidetus petlia health-protocol)
+
+# Prints the Python program behind the footer gate. The pack's Footer.tsx is a
+# template: the two lines of text of a site's footer are the tokens
+# {FOOTER_LINE_ONE} and {FOOTER_LINE_TWO}, and one line imports them from the
+# site's footer.config.ts. A site's footer matches when it equals the template
+# without that import line and with each token replaced by one line of text.
+# "check SITE SITE_DIR PROFILE_DIR" prints one OK line or one FAIL line and ends
+# with status 0 or 1. "seed SITE_DIR PROFILE_DIR OUT" writes the profile's seed
+# file to OUT with the site's text and prints each value.
+footer_gate_source() {
+    cat <<'PY'
+import re
+import sys
+from pathlib import Path
+
+FOOTER_REL = "src/components/Footer.tsx"
+CONFIG_REL = "src/utils/footer.config.ts"
+IMPORT_LINE_RE = re.compile(r"^import \{[^}\n]*\} from '\.\./utils/footer\.config';\n", re.M)
+SEED_LINE_RE = re.compile(r"^export const ([A-Z][A-Z0-9_]*) = '[^'\n]*';$", re.M)
+FORBIDDEN = re.compile(r"""['\\{}<>]""")
+
+
+def strip_import(template):
+    """Returns the template without its one config import line, or None."""
+    found = list(IMPORT_LINE_RE.finditer(template))
+    if len(found) != 1:
+        return None
+    before, after = template[:found[0].start()], template[found[0].end():]
+    if before.endswith("\n\n") and after.startswith("\n"):
+        after = after[1:]
+    return before + after
+
+
+def match(text, template, tokens):
+    """Returns {token: literal} when text equals the template with each token
+    replaced by one line of text, or None."""
+    body = strip_import(template)
+    if body is None:
+        return None
+    alternatives = "|".join(re.escape("{" + token + "}") for token in tokens)
+    pieces = re.split("(" + alternatives + ")", body)
+    seen = []
+    pattern = ""
+    for piece in pieces:
+        name = piece[1:-1]
+        if piece.startswith("{") and name in tokens:
+            if name in seen:
+                pattern += "(?P=" + name + ")"
+            else:
+                pattern += "(?P<" + name + ">[^{}<>\n]+?)"
+                seen.append(name)
+        else:
+            pattern += re.escape(piece)
+    if sorted(seen) != sorted(tokens):
+        return None
+    found = re.fullmatch(pattern, text, re.S)
+    return None if found is None else {name: found.group(name) for name in tokens}
+
+
+def read_values(site_dir, profile_dir):
+    """Returns ({token: literal}, seed text, None) or (None, None, problem)."""
+    for rel in (FOOTER_REL, CONFIG_REL):
+        if not (profile_dir / rel).is_file():
+            return None, None, f"not found: {profile_dir / rel}"
+    template = (profile_dir / FOOTER_REL).read_text(encoding="utf-8")
+    seed = (profile_dir / CONFIG_REL).read_text(encoding="utf-8")
+    tokens = SEED_LINE_RE.findall(seed)
+    if not tokens:
+        return None, None, f"{profile_dir / CONFIG_REL} declares no exported text in the expected form"
+    path = site_dir / FOOTER_REL
+    if not path.is_file():
+        return None, None, f"not found: {path}"
+    values = match(path.read_text(encoding="utf-8"), template, tokens)
+    if values is None:
+        return None, None, f"{path} differs from the pack's copy by more than {len(tokens)} lines of text"
+    for token, literal in values.items():
+        if FORBIDDEN.search(literal):
+            return None, None, f"{path}: the text of {token} holds a character the config cannot carry"
+    return values, seed, None
+
+
+def main():
+    mode = sys.argv[1]
+    if mode == "check":
+        site, site_dir, profile_dir = sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4])
+        values, _, problem = read_values(site_dir, profile_dir)
+        if problem:
+            print("FAIL  " + site + ": " + problem)
+            return 1
+        print(f"OK    {site}: Footer.tsx equals the pack's copy apart from {len(values)} lines of text")
+        return 0
+    if mode == "seed":
+        site_dir, profile_dir, out = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
+        values, seed, problem = read_values(site_dir, profile_dir)
+        if problem:
+            print("FAIL  " + problem)
+            return 1
+        for token, literal in values.items():
+            pattern = re.compile(r"^(export const " + token + r" = ')[^'\n]*(';)$", re.M)
+            if len(pattern.findall(seed)) != 1:
+                print(f"FAIL  {profile_dir / CONFIG_REL}: {token} is not declared once")
+                return 1
+            seed = pattern.sub(lambda m: m.group(1) + literal + m.group(2), seed)
+            print(f"{token} = '{literal}'")
+        out.write_text(seed, encoding="utf-8")
+        return 0
+    sys.exit("unknown mode: " + mode)
+
+
+sys.exit(main())
+PY
+}
+
+candidate_footer_describe() {
+    echo "the footer pack: shared Footer.tsx, each site's text in footer.config.ts"
+}
+
+candidate_footer_sites() {
+    printf '%s\n' "${FOOTER_SITES[@]}"
+}
+
+# Returns 0 when the change is already in place, 1 when none of it is, and exits
+# the run with an error when only part of it is. Per site the parts are: the site
+# lists the pack, footer.config.ts exists, and Footer.tsx equals the pack's copy.
+candidate_footer_state() {
+    local site present=0 total=0
+    for site in "${FOOTER_SITES[@]}"; do
+        require_pack_site "$site" "$FOOTER_PACK"
+        total=$(( total + 3 ))
+        pack_listed "$site" "$FOOTER_PACK" && present=$(( present + 1 ))
+        [[ -f "${PROJECTS_DIR}/${site}/${FOOTER_CONFIG_REL}" ]] && present=$(( present + 1 ))
+        cmp -s -- "$(profile_dir_of "$site")/${FOOTER_REL}" "${PROJECTS_DIR}/${site}/${FOOTER_REL}" && present=$(( present + 1 ))
+    done
+    if (( present == total )); then
+        return 0
+    elif (( present == 0 )); then
+        return 1
+    fi
+    die "the change is partly in place (${present} of ${total} parts); finish or undo it with git before running this"
+}
+
+# Stages each site's footer.config.ts (the profile's seed with the site's own
+# text) under SCRATCH, and the config.sh that lists the sites. Counts each site
+# whose text cannot be read as an edit failure.
+candidate_footer_build() {
+    local site line
+    mkdir -p -- "${SCRATCH}/footer"
+    for site in "${FOOTER_SITES[@]}"; do
+        if ! line="$(python3 -I -c "$(footer_gate_source)" seed "${PROJECTS_DIR}/${site}" "$(profile_dir_of "$site")" "${SCRATCH}/footer/${site}.config.ts")"; then
+            echo "FAIL  ${site}: ${line#FAIL  }"
+            EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+        fi
+    done
+    stage_pack_config "$FOOTER_PACK" "${FOOTER_SITES[@]}"
+}
+
+# Prints each site's planned Footer.tsx change, its new footer.config.ts values
+# and the config.sh change.
+candidate_footer_show() {
+    local site
+    for site in "${FOOTER_SITES[@]}"; do
+        [[ -f "${SCRATCH}/footer/${site}.config.ts" ]] || continue
+        diff -u --label "${site}/${FOOTER_REL}" --label "${site}/${FOOTER_REL} (planned)" -- \
+            "${PROJECTS_DIR}/${site}/${FOOTER_REL}" "$(profile_dir_of "$site")/${FOOTER_REL}" || true
+        echo "new file ${site}/${FOOTER_CONFIG_REL}:"
+        grep -E '^export const' "${SCRATCH}/footer/${site}.config.ts"
+        echo
+    done
+    show_pack_config
+}
+
+# Runs the gate for site $1 and adds one to GATE_PASSED or GATE_FAILURES.
+candidate_footer_check_site() {
+    local site="$1" ok=1 out
+    if ! out="$(python3 -I -c "$(footer_gate_source)" check "$site" "${PROJECTS_DIR}/${site}" "$(profile_dir_of "$site")")"; then
+        ok=0
+    fi
+    echo "$out"
+    check_pack_overwrite "$site" "$FOOTER_PACK" "$FOOTER_REL" || ok=0
+    if [[ -e "${PROJECTS_DIR}/${site}/${FOOTER_CONFIG_REL}" ]]; then
+        echo "FAIL  ${site}: ${FOOTER_CONFIG_REL} exists; the site owns it and the run does not overwrite it"
+        ok=0
+    fi
+    if (( ok )); then
+        GATE_PASSED=$(( GATE_PASSED + 1 ))
+    else
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
+    fi
+}
+
+candidate_footer_targets() {
+    local site
+    for site in "${FOOTER_SITES[@]}"; do
+        echo "${PROJECTS_DIR}/${site}/${FOOTER_REL}"
+    done
+    echo "${SCRIPT_DIR}/config.sh"
+}
+
+candidate_footer_summary() {
+    listing_summary "${#FOOTER_SITES[@]}"
+}
+
+# Writes each site's footer.config.ts (never over an existing file) and the
+# shared Footer.tsx, then config.sh.
+candidate_footer_write() {
+    local site dest
+    for site in "${FOOTER_SITES[@]}"; do
+        dest="${PROJECTS_DIR}/${site}/${FOOTER_CONFIG_REL}"
+        [[ ! -e "$dest" ]] || die "appeared while running: ${dest}"
+        cp -- "${SCRATCH}/footer/${site}.config.ts" "$dest"
+        echo "wrote ${dest}"
+        cp -- "$(profile_dir_of "$site")/${FOOTER_REL}" "${PROJECTS_DIR}/${site}/${FOOTER_REL}"
+        echo "wrote ${PROJECTS_DIR}/${site}/${FOOTER_REL}"
+    done
+    cp -- "${SCRATCH}/config.sh" "${SCRIPT_DIR}/config.sh"
+    echo "wrote ${SCRIPT_DIR}/config.sh"
+}
+
+candidate_footer_next() {
+    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above and config.sh in the toolkit"
+}
+
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme section layout)
+CANDIDATES=(grid-wide-screen theme section layout footer)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
