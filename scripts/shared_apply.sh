@@ -22,6 +22,12 @@
 #                     pack's copy, every name the site imports from utils/theme
 #                     is exported by the shared file, and index.html carries the
 #                     same two settings.
+#   section           eidetus, petlia and health-protocol take the section pack
+#                     (PageSection.tsx), and layout, the layout pack
+#   layout            (useElementHeight.ts): each site is listed in
+#                     PROJECT_PACKS. The pack file is already the site's own
+#                     file, so only config.sh changes. Gate: the site holds the
+#                     pack's file and its content equals the pack's copy.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -273,6 +279,92 @@ pack_config_edit() {
     local src="$1" dest="$2"
     shift 2
     python3 -I -c "$(pack_config_edit_source)" "$src" "$dest" "$@"
+}
+
+# Stages under SCRATCH a copy of config.sh in which PROJECT_PACKS lists pack $1
+# for each site in the remaining arguments, and counts each failed edit in
+# EDIT_FAILURES: no PROJECT_PACKS array in a readable form, a result that does
+# not parse, or a result that does not list every site.
+stage_pack_config() {
+    local pack="$1" site pairs=()
+    shift
+    for site in "$@"; do
+        pairs+=("${site} ${pack}")
+    done
+    if ! pack_config_edit "${SCRIPT_DIR}/config.sh" "${SCRATCH}/config.sh" "${pairs[@]}"; then
+        echo "FAIL  ${SCRIPT_DIR}/config.sh: no PROJECT_PACKS array in a form the edit reads"
+        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+    elif ! bash -n "${SCRATCH}/config.sh"; then
+        echo "FAIL  the edited config.sh does not parse"
+        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+    elif ! ( SCRIPTS_DIR="$SCRIPT_DIR"; source "${SCRATCH}/config.sh"; for site in "$@"; do pack_listed "$site" "$pack" || exit 1; done ); then
+        echo "FAIL  the edited config.sh does not list every site for the ${pack} pack"
+        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+    fi
+}
+
+# Prints the planned change to config.sh as a diff.
+show_pack_config() {
+    diff -u --label "${SCRIPT_DIR}/config.sh" --label "${SCRIPT_DIR}/config.sh (planned)" -- \
+        "${SCRIPT_DIR}/config.sh" "${SCRATCH}/config.sh" || true
+}
+
+# ---- listing candidates: a pack whose files every site in scope already holds
+
+# Returns 0 when every site in the remaining arguments lists pack $1 in
+# PROJECT_PACKS, 1 when none does, and ends the run with an error when only some
+# do. The pack's files equal the sites' files before the change, so the listing
+# is the only part that changes.
+listing_state() {
+    local pack="$1" site present=0 total=0
+    shift
+    for site in "$@"; do
+        require_pack_site "$site" "$pack"
+        total=$(( total + 1 ))
+        pack_listed "$site" "$pack" && present=$(( present + 1 ))
+    done
+    if (( present == total )); then
+        return 0
+    elif (( present == 0 )); then
+        return 1
+    fi
+    die "the change is partly in place (${present} of ${total} sites list the ${pack} pack); finish or undo it with git before running this"
+}
+
+# Runs the gate for site $2 and pack $1: the site holds every file of the pack
+# and each equals the pack's copy. Adds one to GATE_PASSED or GATE_FAILURES.
+listing_check_site() {
+    local pack="$1" site="$2" rel ok=1
+    while IFS= read -r rel; do
+        if [[ ! -f "${PROJECTS_DIR}/${site}/${rel}" ]]; then
+            echo "FAIL  ${site}: ${rel} is missing; the ${pack} pack would add it"
+            ok=0
+        fi
+    done < <(pack_files_of "$(profile_dir_of "$site")" "$pack")
+    check_pack_overwrite "$site" "$pack" || ok=0
+    if (( ok )); then
+        echo "OK    ${site}: every ${pack} pack file equals the pack's copy"
+        GATE_PASSED=$(( GATE_PASSED + 1 ))
+    else
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
+    fi
+}
+
+# Prints the count lines of a listing candidate with $1 sites in scope.
+listing_summary() {
+    echo "sites in scope:              $1"
+    echo "sites passing the gate:      ${GATE_PASSED}"
+    echo "sites failing the gate:      ${GATE_FAILURES}"
+}
+
+# Copies the staged config.sh into place.
+listing_write() {
+    cp -- "${SCRATCH}/config.sh" "${SCRIPT_DIR}/config.sh"
+    echo "wrote ${SCRIPT_DIR}/config.sh"
+}
+
+listing_next() {
+    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit config.sh in the toolkit"
 }
 
 # ---- candidate: grid-wide-screen
@@ -647,13 +739,11 @@ candidate_theme_state() {
 # site whose settings cannot be read and each failed anchor as an edit failure.
 candidate_theme_build() {
     local site profile_dir seed fixed line toggle default seed_toggle seed_default
-    local pairs=()
     mkdir -p -- "${SCRATCH}/theme"
     for site in "${THEME_SITES[@]}"; do
         profile_dir="$(profile_dir_of "$site")"
         seed="${profile_dir}/${THEME_CONFIG_REL}"
         fixed="${THEME_FIXED[$site]:-}"
-        pairs+=("${site} ${THEME_PACK}")
         if ! line="$(python3 -I -c "$(theme_gate_source)" constants "${PROJECTS_DIR}/${site}" "$fixed")"; then
             echo "$line"
             EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
@@ -674,16 +764,7 @@ candidate_theme_build() {
             EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
         fi
     done
-    if ! pack_config_edit "${SCRIPT_DIR}/config.sh" "${SCRATCH}/config.sh" "${pairs[@]}"; then
-        echo "FAIL  ${SCRIPT_DIR}/config.sh: no PROJECT_PACKS array in a form the edit reads"
-        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
-    elif ! bash -n "${SCRATCH}/config.sh"; then
-        echo "FAIL  the edited config.sh does not parse"
-        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
-    elif ! ( SCRIPTS_DIR="$SCRIPT_DIR"; source "${SCRATCH}/config.sh"; for site in "${THEME_SITES[@]}"; do pack_listed "$site" "$THEME_PACK" || exit 1; done ); then
-        echo "FAIL  the edited config.sh does not list every site for the ${THEME_PACK} pack"
-        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
-    fi
+    stage_pack_config "$THEME_PACK" "${THEME_SITES[@]}"
 }
 
 # Prints each site's planned theme.ts change, its new theme.config.ts and the
@@ -698,8 +779,7 @@ candidate_theme_show() {
         grep -E '^export const' "${SCRATCH}/theme/${site}.config.ts"
         echo
     done
-    diff -u --label "${SCRIPT_DIR}/config.sh" --label "${SCRIPT_DIR}/config.sh (planned)" -- \
-        "${SCRIPT_DIR}/config.sh" "${SCRATCH}/config.sh" || true
+    show_pack_config
 }
 
 # Runs the gate for site $1 and adds one to GATE_PASSED or GATE_FAILURES.
@@ -756,9 +836,45 @@ candidate_theme_next() {
     echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above"
 }
 
+# ---- candidate: section
+
+SECTION_PACK="section"
+SECTION_SITES=(eidetus petlia health-protocol)
+
+candidate_section_describe() {
+    echo "the section pack: PageSection.tsx, held identically by three sites"
+}
+candidate_section_sites() { printf '%s\n' "${SECTION_SITES[@]}"; }
+candidate_section_state() { listing_state "$SECTION_PACK" "${SECTION_SITES[@]}"; }
+candidate_section_build() { stage_pack_config "$SECTION_PACK" "${SECTION_SITES[@]}"; }
+candidate_section_show() { show_pack_config; }
+candidate_section_check_site() { listing_check_site "$SECTION_PACK" "$1"; }
+candidate_section_targets() { echo "${SCRIPT_DIR}/config.sh"; }
+candidate_section_summary() { listing_summary "${#SECTION_SITES[@]}"; }
+candidate_section_write() { listing_write; }
+candidate_section_next() { listing_next; }
+
+# ---- candidate: layout
+
+LAYOUT_PACK="layout"
+LAYOUT_SITES=(eidetus petlia health-protocol)
+
+candidate_layout_describe() {
+    echo "the layout pack: useElementHeight.ts, held identically by three sites"
+}
+candidate_layout_sites() { printf '%s\n' "${LAYOUT_SITES[@]}"; }
+candidate_layout_state() { listing_state "$LAYOUT_PACK" "${LAYOUT_SITES[@]}"; }
+candidate_layout_build() { stage_pack_config "$LAYOUT_PACK" "${LAYOUT_SITES[@]}"; }
+candidate_layout_show() { show_pack_config; }
+candidate_layout_check_site() { listing_check_site "$LAYOUT_PACK" "$1"; }
+candidate_layout_targets() { echo "${SCRIPT_DIR}/config.sh"; }
+candidate_layout_summary() { listing_summary "${#LAYOUT_SITES[@]}"; }
+candidate_layout_write() { listing_write; }
+candidate_layout_next() { listing_next; }
+
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme)
+CANDIDATES=(grid-wide-screen theme section layout)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
