@@ -73,6 +73,14 @@
         "src/hooks/useElementHeight.ts"
       ],
       "seed": []
+    },
+    "footer": {
+      "files": [
+        "src/components/Footer.tsx"
+      ],
+      "seed": [
+        "src/utils/footer.config.ts"
+      ]
     }
   },
   "required_lines": {
