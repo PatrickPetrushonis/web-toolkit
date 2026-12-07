@@ -11,6 +11,17 @@
 #                     .flex__wide--N at another width passes it where its
 #                     main.scss loads the grid. Gate: every themed site compiles
 #                     to byte-identical CSS before and after.
+#   theme             alumni, eidetus, petlia, nine-lives-ikigai and
+#                     health-protocol take the theme pack: the shared
+#                     utils/theme.ts, which imports THEME_TOGGLE and
+#                     DEFAULT_THEME from a site-owned utils/theme.config.ts
+#                     written here from each site's current values, and the
+#                     shared ThemeToggle.tsx; each site is listed in
+#                     PROJECT_PACKS. Gate: the site's theme.ts equals the shared
+#                     file apart from its settings, ThemeToggle.tsx equals the
+#                     pack's copy, every name the site imports from utils/theme
+#                     is exported by the shared file, and index.html carries the
+#                     same two settings.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -51,7 +62,7 @@ fi
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 require() { command -v "$1" &>/dev/null || die "'$1' not found on PATH"; }
-for tool in git python3 flock sha256sum mktemp cp mv mkdir cmp diff tee cut dirname basename grep; do
+for tool in git python3 jq flock sha256sum mktemp cp mv mkdir cmp diff tee cut dirname basename grep; do
     require "$tool"
 done
 [[ $EUID -ne 0 ]] || die "do not run this with sudo, it writes files a normal user must own"
@@ -154,6 +165,114 @@ compile_css() {
     COMPILE_ERR=""
     COMPILE_ERR="$("$bin" "${args[@]}" "$entry" "$out" 2>&1)" || rc=$?
     return "$rc"
+}
+
+# ---- pack helpers
+
+# Prints the profile directory of site $1.
+profile_dir_of() {
+    echo "${MASTER_CONFIG}/profiles/${PROJECT_PROFILE[$1]}"
+}
+
+# Prints the "files" paths of pack $2 in the manifest of profile directory $1,
+# one per line.
+pack_files_of() {
+    jq -r --arg p "$2" '.packs[$p].files[]?' "${1}/manifest.json"
+}
+
+# Returns 0 when site $1 lists pack $2 in PROJECT_PACKS.
+pack_listed() {
+    local pack
+    # shellcheck disable=SC2086  # the value is a list of names, split on purpose
+    for pack in ${PROJECT_PACKS[$1]:-}; do
+        [[ "$pack" == "$2" ]] && return 0
+    done
+    return 1
+}
+
+# Ends the run with an error unless site $1 is configured, has a project
+# directory, and its profile defines pack $2.
+require_pack_site() {
+    local site="$1" pack="$2"
+    [[ "$(declare -p PROJECT_PACKS 2>/dev/null)" == "declare -A"* ]] || die "config.sh declares no PROJECT_PACKS associative array"
+    [[ -n "${PROJECT_PROFILE[$site]:-}" ]] || die "${site} has no profile in config.sh"
+    [[ -d "${PROJECTS_DIR}/${site}" ]] || die "project directory not found: ${PROJECTS_DIR}/${site}"
+    jq -e --arg p "$pack" '(.packs // {}) | has($p)' "$(profile_dir_of "$site")/manifest.json" >/dev/null \
+        || die "profile ${PROJECT_PROFILE[$site]} defines no pack ${pack}"
+}
+
+# Checks the "files" of pack $2 against site $1: a file the site already has must
+# equal the profile's copy unless its path is one of the remaining arguments.
+# Prints a FAIL line for each file that differs and returns 1 when any does.
+check_pack_overwrite() {
+    local site="$1" pack="$2" profile_dir rel allowed bad=0
+    shift 2
+    profile_dir="$(profile_dir_of "$site")"
+    while IFS= read -r rel; do
+        [[ -f "${PROJECTS_DIR}/${site}/${rel}" ]] || continue
+        for allowed in "$@"; do
+            [[ "$allowed" == "$rel" ]] && continue 2
+        done
+        if ! cmp -s -- "${profile_dir}/${rel}" "${PROJECTS_DIR}/${site}/${rel}"; then
+            echo "FAIL  ${site}: ${rel} differs from the ${pack} pack's copy"
+            bad=1
+        fi
+    done < <(pack_files_of "$profile_dir" "$pack")
+    return "$bad"
+}
+
+# Prints the Python program behind pack_config_edit.
+pack_config_edit_source() {
+    cat <<'PY'
+import re
+import sys
+
+src, dest = sys.argv[1:3]
+pairs = sys.argv[3:]
+text = open(src, encoding="utf-8").read()
+empty = "declare -A PROJECT_PACKS=()\n"
+block = re.compile(r"^declare -A PROJECT_PACKS=\(\n(.*?)^\)\n", re.M | re.S)
+entry = re.compile(r'    \[([^\]]+)\]="([^"]*)"\n')
+
+if text.count("declare -A PROJECT_PACKS=") != 1:
+    sys.exit(1)
+if text.count(empty) == 1:
+    start = text.index(empty)
+    end = start + len(empty)
+    lines = []
+else:
+    found = block.search(text)
+    if found is None:
+        sys.exit(1)
+    start, end = found.start(), found.end()
+    lines = found.group(1).splitlines(True)
+
+for pair in pairs:
+    site, pack = pair.split(" ", 1)
+    for index, line in enumerate(lines):
+        match = entry.fullmatch(line)
+        if match and match.group(1) == site:
+            packs = match.group(2).split()
+            if pack not in packs:
+                packs.append(pack)
+            lines[index] = "    [" + site + "]=\"" + " ".join(packs) + "\"\n"
+            break
+    else:
+        lines.append("    [" + site + "]=\"" + pack + "\"\n")
+
+replacement = "declare -A PROJECT_PACKS=(\n" + "".join(lines) + ")\n"
+with open(dest, "w", encoding="utf-8") as out:
+    out.write(text[:start] + replacement + text[end:])
+PY
+}
+
+# Writes to $2 a copy of config file $1 in which PROJECT_PACKS lists each pair in
+# the remaining arguments ("site pack"), adding the pack to the site's entry when
+# one exists. Returns 1 when $1 holds no PROJECT_PACKS array in a form it reads.
+pack_config_edit() {
+    local src="$1" dest="$2"
+    shift 2
+    python3 -I -c "$(pack_config_edit_source)" "$src" "$dest" "$@"
 }
 
 # ---- candidate: grid-wide-screen
@@ -335,9 +454,311 @@ candidate_grid_wide_screen_next() {
     echo "next: bash ${SCRIPT_DIR}/web.sh update <site> --apply for each site named above, then bash ${SCRIPT_DIR}/web.sh verify"
 }
 
+# ---- candidate: theme
+
+THEME_PACK="theme"
+THEME_REL="src/utils/theme.ts"
+THEME_CONFIG_REL="src/utils/theme.config.ts"
+THEME_SITES=(alumni eidetus petlia nine-lives-ikigai health-protocol)
+
+# A site whose theme.ts holds no settings takes fixed ones: "<THEME_TOGGLE>
+# <DEFAULT_THEME>". health-protocol shows the toggle, and DEFAULT_THEME has no
+# effect while THEME_TOGGLE is true.
+declare -A THEME_FIXED=(
+    [health-protocol]="true light"
+)
+
+# Prints the Python program behind the theme gate. "constants SITE_DIR FIXED"
+# prints "<toggle> <default>", read from the site's theme.ts or from FIXED.
+# "gate SITE SITE_DIR PROFILE_DIR FIXED" checks the site and prints one OK line
+# or a FAIL line per problem.
+theme_gate_source() {
+    cat <<'PY'
+import difflib
+import posixpath
+import re
+import sys
+from pathlib import Path
+
+# The code of theme.ts after its settings starts at this comment in the shared
+# file and in every site's file.
+TAIL_MARK = "// The saved choice."
+GUARD = "  if (!THEME_TOGGLE) return DEFAULT_THEME;\n"
+TOGGLE_RE = re.compile(r"^export const THEME_TOGGLE = (true|false);$", re.M)
+DEFAULT_RE = re.compile(r"^export const DEFAULT_THEME: Theme = '(light|dark)';$", re.M)
+IMPORT_RE = re.compile(r"import\s+([^;]*?)\s+from\s+['\"]([^'\"]+)['\"]")
+EXPORT_DECL_RE = re.compile(r"export\s+(?:function|const|let|class|type|interface)\s+(\w+)")
+EXPORT_LIST_RE = re.compile(r"export\s*\{([^}]*)\}")
+INDEX_TOGGLE_RE = re.compile(r"\bTOGGLE\s*=\s*(true|false)")
+INDEX_DEFAULT_RE = re.compile(r"\bDEFAULT_THEME\s*=\s*['\"](light|dark)['\"]")
+SHARED_REL = "src/utils/theme"
+THEME_REL = "src/utils/theme.ts"
+
+
+def tail(text):
+    """Returns the text from the marker on, or None unless the marker occurs once."""
+    if text.count(TAIL_MARK) != 1:
+        return None
+    return text[text.index(TAIL_MARK):]
+
+
+def settings(site_dir, fixed):
+    """Returns (toggle, default) from FIXED or the site's theme.ts, or None."""
+    if fixed:
+        toggle, default = fixed.split()
+        return toggle, default
+    text = (site_dir / THEME_REL).read_text(encoding="utf-8")
+    toggles = TOGGLE_RE.findall(text)
+    defaults = DEFAULT_RE.findall(text)
+    if len(toggles) != 1 or len(defaults) != 1:
+        return None
+    return toggles[0], defaults[0]
+
+
+def exports_of(text):
+    names = set(EXPORT_DECL_RE.findall(text))
+    for group in EXPORT_LIST_RE.findall(text):
+        for part in group.split(","):
+            part = part.strip()
+            if part:
+                names.add(part.split(" as ")[-1].strip())
+    return names
+
+
+def imported_names(site_dir):
+    """Returns ({name: [files]}, [problems]) for every import of utils/theme."""
+    names = {}
+    problems = []
+    for path in sorted((site_dir / "src").rglob("*")):
+        if path.suffix not in (".ts", ".tsx"):
+            continue
+        rel = path.relative_to(site_dir).as_posix()
+        text = path.read_text(encoding="utf-8")
+        for clause, spec in IMPORT_RE.findall(text):
+            if not spec.startswith("."):
+                continue
+            if posixpath.normpath(posixpath.join(posixpath.dirname(rel), spec)) != SHARED_REL:
+                continue
+            body = re.sub(r"^type\s+", "", clause.strip())
+            braces = re.fullmatch(r"\{([^}]*)\}", body)
+            if braces is None:
+                problems.append(rel + " imports utils/theme in a form the gate does not read: " + clause.strip())
+                continue
+            for part in braces.group(1).split(","):
+                name = re.sub(r"^type\s+", "", part.strip()).split(" as ")[0].strip()
+                if name:
+                    names.setdefault(name, []).append(rel)
+    return names, problems
+
+
+def gate(site, site_dir, profile_dir, fixed):
+    failures = []
+    site_text = (site_dir / THEME_REL).read_text(encoding="utf-8")
+    shared_text = (profile_dir / THEME_REL).read_text(encoding="utf-8")
+
+    site_tail = tail(site_text)
+    shared_tail = tail(shared_text)
+    if site_tail is None or shared_tail is None:
+        failures.append("theme.ts: the marker '" + TAIL_MARK + "' does not occur exactly once in the site's file and the shared file")
+    else:
+        expected = shared_tail
+        if fixed:
+            if GUARD not in shared_tail:
+                failures.append("the shared theme.ts lacks the line the fixed-settings check removes")
+            expected = shared_tail.replace(GUARD, "", 1)
+        if site_tail != expected:
+            diff = list(difflib.unified_diff(expected.splitlines(), site_tail.splitlines(), "shared", "site", lineterm="", n=0))
+            failures.append("theme.ts differs from the shared file beyond its settings:\n      " + "\n      ".join(diff[:12]))
+
+    values = settings(site_dir, fixed)
+    if values is None:
+        failures.append("theme.ts: THEME_TOGGLE and DEFAULT_THEME are not each declared once in the expected form")
+
+    shared_exports = exports_of(shared_text)
+    names, problems = imported_names(site_dir)
+    failures.extend(problems)
+    for name, files in sorted(names.items()):
+        if name not in shared_exports:
+            failures.append(", ".join(sorted(set(files))) + " import " + name + " from utils/theme, which the shared file does not export")
+
+    if not fixed and values is not None:
+        html = (site_dir / "index.html").read_text(encoding="utf-8") if (site_dir / "index.html").is_file() else ""
+        toggles = INDEX_TOGGLE_RE.findall(html)
+        defaults = INDEX_DEFAULT_RE.findall(html)
+        if len(toggles) != 1 or len(defaults) != 1:
+            shown = [str(number) + ": " + line.strip() for number, line in enumerate(html.splitlines(), 1) if "TOGGLE" in line or "DEFAULT_THEME" in line]
+            failures.append("index.html: TOGGLE and DEFAULT_THEME are not each set once in the expected form; lines that mention them:\n      " + "\n      ".join(shown[:8] or ["(none)"]))
+        elif (toggles[0], defaults[0]) != values:
+            failures.append("index.html sets TOGGLE = " + toggles[0] + " and DEFAULT_THEME = " + defaults[0] + ", theme.ts sets " + values[0] + " and " + values[1])
+
+    if failures:
+        for message in failures:
+            print("FAIL  " + site + ": " + message)
+        return 1
+    note = "settings fixed" if fixed else "index.html agrees"
+    print("OK    " + site + ": THEME_TOGGLE = " + values[0] + ", DEFAULT_THEME = " + values[1] + " (" + note + "; " + str(len(names)) + " imported names found in the shared file)")
+    return 0
+
+
+mode = sys.argv[1]
+if mode == "constants":
+    found = settings(Path(sys.argv[2]), sys.argv[3])
+    if found is None:
+        print("FAIL  " + sys.argv[2] + "/" + THEME_REL + ": THEME_TOGGLE and DEFAULT_THEME are not each declared once in the expected form")
+        sys.exit(1)
+    print(found[0], found[1])
+elif mode == "gate":
+    sys.exit(gate(sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5]))
+else:
+    sys.exit("unknown mode: " + mode)
+PY
+}
+
+candidate_theme_describe() {
+    echo "the theme pack: shared theme.ts and ThemeToggle.tsx, each site's settings in theme.config.ts"
+}
+
+candidate_theme_sites() {
+    printf '%s\n' "${THEME_SITES[@]}"
+}
+
+# Returns 0 when the change is already in place, 1 when none of it is, and exits
+# the run with an error when only part of it is. Per site the parts are: the site
+# lists the pack, theme.config.ts exists, and theme.ts equals the shared file.
+candidate_theme_state() {
+    local site present=0 total=0
+    for site in "${THEME_SITES[@]}"; do
+        require_pack_site "$site" "$THEME_PACK"
+        total=$(( total + 3 ))
+        pack_listed "$site" "$THEME_PACK" && present=$(( present + 1 ))
+        [[ -f "${PROJECTS_DIR}/${site}/${THEME_CONFIG_REL}" ]] && present=$(( present + 1 ))
+        cmp -s -- "$(profile_dir_of "$site")/${THEME_REL}" "${PROJECTS_DIR}/${site}/${THEME_REL}" && present=$(( present + 1 ))
+    done
+    if (( present == total )); then
+        return 0
+    elif (( present == 0 )); then
+        return 1
+    fi
+    die "the change is partly in place (${present} of ${total} parts); finish or undo it with git before running this"
+}
+
+# Stages each site's theme.config.ts (the profile's seed with the site's own
+# settings) and the config.sh that lists the sites, under SCRATCH. Counts each
+# site whose settings cannot be read and each failed anchor as an edit failure.
+candidate_theme_build() {
+    local site profile_dir seed fixed line toggle default seed_toggle seed_default
+    local pairs=()
+    mkdir -p -- "${SCRATCH}/theme"
+    for site in "${THEME_SITES[@]}"; do
+        profile_dir="$(profile_dir_of "$site")"
+        seed="${profile_dir}/${THEME_CONFIG_REL}"
+        fixed="${THEME_FIXED[$site]:-}"
+        pairs+=("${site} ${THEME_PACK}")
+        if ! line="$(python3 -I -c "$(theme_gate_source)" constants "${PROJECTS_DIR}/${site}" "$fixed")"; then
+            echo "$line"
+            EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+            continue
+        fi
+        read -r toggle default <<< "$line"
+        seed_toggle="$(sed -n 's/^export const THEME_TOGGLE = \(true\|false\);$/\1/p' "$seed")"
+        seed_default="$(sed -n "s/^export const DEFAULT_THEME = '\\(light\\|dark\\)';\$/\\1/p" "$seed")"
+        if [[ -z "$seed_toggle" || -z "$seed_default" ]]; then
+            echo "FAIL  ${seed}: THEME_TOGGLE and DEFAULT_THEME are not each declared once in the expected form"
+            EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+            continue
+        fi
+        if ! apply_edits "$seed" "${SCRATCH}/theme/${site}.config.ts" \
+            "export const THEME_TOGGLE = ${seed_toggle};" "export const THEME_TOGGLE = ${toggle};" \
+            "export const DEFAULT_THEME = '${seed_default}';" "export const DEFAULT_THEME = '${default}';"; then
+            echo "FAIL  ${seed}: anchor not found exactly once: ${EDIT_BAD_ANCHOR}"
+            EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+        fi
+    done
+    if ! pack_config_edit "${SCRIPT_DIR}/config.sh" "${SCRATCH}/config.sh" "${pairs[@]}"; then
+        echo "FAIL  ${SCRIPT_DIR}/config.sh: no PROJECT_PACKS array in a form the edit reads"
+        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+    elif ! bash -n "${SCRATCH}/config.sh"; then
+        echo "FAIL  the edited config.sh does not parse"
+        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+    elif ! ( SCRIPTS_DIR="$SCRIPT_DIR"; source "${SCRATCH}/config.sh"; for site in "${THEME_SITES[@]}"; do pack_listed "$site" "$THEME_PACK" || exit 1; done ); then
+        echo "FAIL  the edited config.sh does not list every site for the ${THEME_PACK} pack"
+        EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+    fi
+}
+
+# Prints each site's planned theme.ts change, its new theme.config.ts and the
+# config.sh change.
+candidate_theme_show() {
+    local site
+    for site in "${THEME_SITES[@]}"; do
+        [[ -f "${SCRATCH}/theme/${site}.config.ts" ]] || continue
+        diff -u --label "${site}/${THEME_REL}" --label "${site}/${THEME_REL} (planned)" -- \
+            "${PROJECTS_DIR}/${site}/${THEME_REL}" "$(profile_dir_of "$site")/${THEME_REL}" || true
+        echo "new file ${site}/${THEME_CONFIG_REL}:"
+        grep -E '^export const' "${SCRATCH}/theme/${site}.config.ts"
+        echo
+    done
+    diff -u --label "${SCRIPT_DIR}/config.sh" --label "${SCRIPT_DIR}/config.sh (planned)" -- \
+        "${SCRIPT_DIR}/config.sh" "${SCRATCH}/config.sh" || true
+}
+
+# Runs the gate for site $1 and adds one to GATE_PASSED or GATE_FAILURES.
+candidate_theme_check_site() {
+    local site="$1" profile_dir ok=1 out
+    profile_dir="$(profile_dir_of "$site")"
+    if ! out="$(python3 -I -c "$(theme_gate_source)" gate "$site" "${PROJECTS_DIR}/${site}" "$profile_dir" "${THEME_FIXED[$site]:-}")"; then
+        ok=0
+    fi
+    echo "$out"
+    check_pack_overwrite "$site" "$THEME_PACK" "$THEME_REL" || ok=0
+    if [[ -e "${PROJECTS_DIR}/${site}/${THEME_CONFIG_REL}" ]]; then
+        echo "FAIL  ${site}: ${THEME_CONFIG_REL} exists; the site owns it and the run does not overwrite it"
+        ok=0
+    fi
+    if (( ok )); then
+        GATE_PASSED=$(( GATE_PASSED + 1 ))
+    else
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
+    fi
+}
+
+candidate_theme_targets() {
+    local site
+    for site in "${THEME_SITES[@]}"; do
+        echo "${PROJECTS_DIR}/${site}/${THEME_REL}"
+    done
+    echo "${SCRIPT_DIR}/config.sh"
+}
+
+candidate_theme_summary() {
+    echo "sites in scope:              ${#THEME_SITES[@]}"
+    echo "sites passing the gate:      ${GATE_PASSED}"
+    echo "sites failing the gate:      ${GATE_FAILURES}"
+}
+
+# Writes each site's theme.config.ts (never over an existing file) and the shared
+# theme.ts, then config.sh.
+candidate_theme_write() {
+    local site dest
+    for site in "${THEME_SITES[@]}"; do
+        dest="${PROJECTS_DIR}/${site}/${THEME_CONFIG_REL}"
+        [[ ! -e "$dest" ]] || die "appeared while running: ${dest}"
+        cp -- "${SCRATCH}/theme/${site}.config.ts" "$dest"
+        echo "wrote ${dest}"
+        cp -- "$(profile_dir_of "$site")/${THEME_REL}" "${PROJECTS_DIR}/${site}/${THEME_REL}"
+        echo "wrote ${PROJECTS_DIR}/${site}/${THEME_REL}"
+    done
+    cp -- "${SCRATCH}/config.sh" "${SCRIPT_DIR}/config.sh"
+    echo "wrote ${SCRIPT_DIR}/config.sh"
+}
+
+candidate_theme_next() {
+    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above"
+}
+
 # ---- registry
 
-CANDIDATES=(grid-wide-screen)
+CANDIDATES=(grid-wide-screen theme)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
