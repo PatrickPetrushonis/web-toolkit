@@ -1,0 +1,47 @@
+@use '../utilities' as *;
+@use 'sections-tokens' as tokens;
+
+.section__container {
+  margin: 0 auto;
+  padding: 0 0 $space-sm;
+
+  @include breakpoint($small-screen) {
+    padding: 0 0 $space-lg;
+  }
+}
+
+.section__content {
+  margin: 0 auto;
+  max-width: $large-screen;
+  padding: $space-sm $space-md;
+
+  @include breakpoint($small-screen) {
+    padding: $space-md;
+  }
+}
+
+// The grid item inside the circle keeps the narrow item padding at every width.
+.section__content--construction > div {
+  padding: 0 $space-xs;
+}
+
+// The "Under Construction" circle. It follows .section__content on the same
+// element, so its padding and size win by source order.
+.section__content--construction {
+  background-color: tokens.$construction-background-color;
+  border: tokens.$construction-border;
+  border-radius: 50%;
+  box-shadow: -2px -2px 4px 0 $inset-shadow inset;
+  color: tokens.$construction-color;
+  height: 300px;
+  padding: $space-md;
+  width: 300px;
+
+  h1 {
+    color: tokens.$construction-heading-color;
+  }
+}
+
+.section__title {
+  text-align: center;
+}

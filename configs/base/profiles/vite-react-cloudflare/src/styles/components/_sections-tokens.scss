@@ -1,0 +1,9 @@
+@use '../utilities' as *;
+
+// Values for the "Under Construction" circle. A value left null leaves its
+// declaration out of the compiled CSS, and a block whose only value is null
+// is left out with it.
+$construction-background-color: null;
+$construction-border: null;
+$construction-color: null;
+$construction-heading-color: null;

@@ -113,6 +113,14 @@
       "seed": [
         "src/styles/components/_header-tokens.scss"
       ]
+    },
+    "sections-styles": {
+      "files": [
+        "src/styles/components/_sections.scss"
+      ],
+      "seed": [
+        "src/styles/components/_sections-tokens.scss"
+      ]
     }
   },
   "required_lines": {
