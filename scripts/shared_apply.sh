@@ -59,6 +59,10 @@
 #                     eidetus, petlia and health-protocol.
 #   header-styles     the same for _header.scss and _header-tokens.scss in
 #                     eidetus and petlia; health-protocol keeps its own partial.
+#   sections-styles   the same for _sections.scss and _sections-tokens.scss in
+#                     eidetus and petlia; a block of the partial made only of
+#                     token declarations may be absent from a site whose tokens
+#                     for it are null. health-protocol keeps its own partial.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -1233,28 +1237,79 @@ TOKEN_LINE_RE = re.compile(r"^(.*?)([a-z-]+): tokens\.\$([a-z-]+);(.*)$")
 SEED_LINE_RE = re.compile(r"^\$([a-z-]+): null;$", re.M)
 
 
+def optional_regions(expected):
+    """Maps the start index of each block made only of token declarations to the
+    index after its closing line. Such a block, with the blank line before it,
+    may be absent from a site whose tokens for it are all null: an empty block
+    compiles to nothing."""
+    regions = {}
+    for i, line in enumerate(expected):
+        if not line.endswith(" {"):
+            continue
+        close = " " * (len(line) - len(line.lstrip(" "))) + "}"
+        k = i + 1
+        while k < len(expected) and TOKEN_LINE_RE.match(expected[k]):
+            k += 1
+        if k > i + 1 and k < len(expected) and expected[k] == close:
+            start = i - 1 if i > 0 and expected[i - 1] == "" else i
+            regions[start] = k + 1
+    return regions
+
+
+def token_value(template_line, actual_line):
+    """Returns the value the site's line gives the token of template_line, or None."""
+    before, prop, _, after = TOKEN_LINE_RE.match(template_line).groups()
+    found = re.fullmatch(re.escape(before + prop) + r": ([^;{}]+);" + re.escape(after), actual_line)
+    return found.group(1) if found else None
+
+
 def match(text, template):
     """Returns {token: value or None}, or None when text does not match."""
     expected = [line for line in template.splitlines() if not LOAD_LINE_RE.match(line)]
+    regions = optional_regions(expected)
     actual = text.splitlines()
     values = {}
     j = 0
-    for line in expected:
+    i = 0
+    while i < len(expected):
+        if i in regions:
+            block = expected[i:regions[i]]
+            got = {}
+            k = j
+            for line in block:
+                token = TOKEN_LINE_RE.match(line)
+                if token is not None:
+                    value = token_value(line, actual[k]) if k < len(actual) else None
+                    if value is None:
+                        got = None
+                        break
+                    got[token.group(3)] = value
+                elif k >= len(actual) or actual[k] != line:
+                    got = None
+                    break
+                k += 1
+            if got is not None:
+                values.update(got)
+                j = k
+            else:
+                for line in block:
+                    token = TOKEN_LINE_RE.match(line)
+                    if token is not None:
+                        values[token.group(3)] = None
+            i = regions[i]
+            continue
+        line = expected[i]
+        i += 1
         token = TOKEN_LINE_RE.match(line)
         if token is None:
             if j >= len(actual) or actual[j] != line:
                 return None
             j += 1
             continue
-        before, prop, name, after = token.groups()
-        found = None
-        if j < len(actual):
-            found = re.fullmatch(re.escape(before + prop) + r": ([^;{}]+);" + re.escape(after), actual[j])
-        if found is not None:
-            values[name] = found.group(1)
+        value = token_value(line, actual[j]) if j < len(actual) else None
+        values[token.group(3)] = value
+        if value is not None:
             j += 1
-        else:
-            values[name] = None
     return values if j == len(actual) else None
 
 
@@ -1418,6 +1473,26 @@ candidate_header_styles_targets() { textpack_targets "$HEADER_STYLES_REL" "${HEA
 candidate_header_styles_summary() { listing_summary "${#HEADER_STYLES_SITES[@]}"; }
 candidate_header_styles_write() { textpack_write "$HEADER_STYLES_PACK" "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "${HEADER_STYLES_SITES[@]}"; }
 candidate_header_styles_next() { textpack_next; }
+
+# ---- candidate: sections-styles
+
+SECTIONS_STYLES_PACK="sections-styles"
+SECTIONS_STYLES_REL="src/styles/components/_sections.scss"
+SECTIONS_TOKENS_REL="src/styles/components/_sections-tokens.scss"
+SECTIONS_STYLES_SITES=(eidetus petlia)
+
+sections_styles_gate() { style_pack_gate "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "$@"; }
+
+candidate_sections_styles_describe() { echo "the sections-styles pack: shared _sections.scss, each site's values in _sections-tokens.scss"; }
+candidate_sections_styles_sites() { printf '%s\n' "${SECTIONS_STYLES_SITES[@]}"; }
+candidate_sections_styles_state() { textpack_state "$SECTIONS_STYLES_PACK" "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+candidate_sections_styles_build() { textpack_build "$SECTIONS_STYLES_PACK" sections_styles_gate "${SECTIONS_STYLES_SITES[@]}"; }
+candidate_sections_styles_show() { textpack_show "$SECTIONS_STYLES_PACK" "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+candidate_sections_styles_check_site() { stylepack_check_site "$SECTIONS_STYLES_PACK" sections_styles_gate "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "$1"; }
+candidate_sections_styles_targets() { textpack_targets "$SECTIONS_STYLES_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+candidate_sections_styles_summary() { listing_summary "${#SECTIONS_STYLES_SITES[@]}"; }
+candidate_sections_styles_write() { textpack_write "$SECTIONS_STYLES_PACK" "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+candidate_sections_styles_next() { textpack_next; }
 
 # ---- candidate: scroll-shared
 
@@ -1640,7 +1715,7 @@ candidate_scroll_shared_next() {
 
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles buttons-styles header-styles)
+CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles buttons-styles header-styles sections-styles)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
