@@ -81,6 +81,14 @@
       "seed": [
         "src/utils/footer.config.ts"
       ]
+    },
+    "header": {
+      "files": [
+        "src/components/Header.tsx"
+      ],
+      "seed": [
+        "src/utils/header.config.ts"
+      ]
     }
   },
   "required_lines": {
