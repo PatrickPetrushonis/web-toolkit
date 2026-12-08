@@ -273,7 +273,7 @@ def render_report(
     out += render_diverge(diverge)
     out.append(
         "Each row is a measurement, not a decision. A candidate moves to the profile only "
-        "after the accept step in `shared_library_audit_plan.md` section 5."
+        "after the owner accepts it."
     )
     return "\n".join(out) + "\n"
 
