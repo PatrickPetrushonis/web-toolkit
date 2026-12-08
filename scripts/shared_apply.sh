@@ -55,6 +55,8 @@
 #                     listed in PROJECT_PACKS. Gate: the site's partial equals the
 #                     pack's copy apart from those declarations, and the stylesheet
 #                     compiles to byte-identical CSS before and after.
+#   buttons-styles    the same for _buttons.scss and _buttons-tokens.scss in
+#                     eidetus, petlia and health-protocol.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -1199,10 +1201,11 @@ candidate_header_next() { textpack_next; }
 FOOTER_STYLES_PACK="footer-styles"
 FOOTER_STYLES_REL="src/styles/components/_footer.scss"
 FOOTER_TOKENS_REL="src/styles/components/_footer-tokens.scss"
-FOOTER_STYLES_MAIN_REL="src/styles/main.scss"
+STYLES_MAIN_REL="src/styles/main.scss"
 FOOTER_STYLES_SITES=(eidetus petlia health-protocol)
 
-# Prints the Python program behind the footer-styles gate. The pack's partial is
+# Prints the Python program behind the gate of a styles pack. The partial and the
+# tokens file come from the environment (SP_PARTIAL, SP_TOKENS). The pack's partial is
 # a template: each declaration that differs between sites is written
 # `property: tokens.$name;`, and one line loads the site's tokens file. A site's
 # partial matches when, line by line, it equals the template without the load
@@ -1211,14 +1214,16 @@ FOOTER_STYLES_SITES=(eidetus petlia health-protocol)
 # "check SITE SITE_DIR PROFILE_DIR" prints one OK line or one FAIL line and ends
 # with status 0 or 1. "seed SITE_DIR PROFILE_DIR OUT" writes the profile's seed
 # tokens file to OUT with the site's values and prints each one.
-footer_styles_gate_source() {
+style_pack_gate_source() {
     cat <<'PY'
+import os
 import re
 import sys
 from pathlib import Path
 
-PARTIAL_REL = "src/styles/components/_footer.scss"
-TOKENS_REL = "src/styles/components/_footer-tokens.scss"
+PARTIAL_REL = os.environ["SP_PARTIAL"]
+TOKENS_REL = os.environ["SP_TOKENS"]
+NAME = os.path.basename(PARTIAL_REL)
 LOAD_LINE_RE = re.compile(r"^@use '[a-z-]+' as tokens;$")
 TOKEN_LINE_RE = re.compile(r"^(\s*)([a-z-]+): tokens\.\$([a-z-]+);$")
 VALUE_RE = re.compile(r"^(\s*)([a-z-]+): ([^;{}]+);$")
@@ -1275,7 +1280,7 @@ def main():
         if problem:
             print("FAIL  " + site + ": " + problem)
             return 1
-        print(f"OK    {site}: _footer.scss equals the pack's copy apart from {len(values)} token declarations")
+        print(f"OK    {site}: {NAME} equals the pack's copy apart from {len(values)} token declarations")
         return 0
     if mode == "seed":
         site_dir, profile_dir, out = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
@@ -1296,21 +1301,23 @@ sys.exit(main())
 PY
 }
 
-footer_styles_gate() { python3 -I -c "$(footer_styles_gate_source)" "$@"; }
+# Runs the styles pack gate: style_pack_gate PARTIAL TOKENS MODE ARGS...
+style_pack_gate() {
+    local partial="$1" tokens="$2"
+    shift 2
+    SP_PARTIAL="$partial" SP_TOKENS="$tokens" python3 -I -c "$(style_pack_gate_source)" "$@"
+}
 
-candidate_footer_styles_describe() { echo "the footer-styles pack: shared _footer.scss, each site's values in _footer-tokens.scss"; }
-candidate_footer_styles_sites() { printf '%s\n' "${FOOTER_STYLES_SITES[@]}"; }
-candidate_footer_styles_state() { textpack_state "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
-candidate_footer_styles_build() { textpack_build "$FOOTER_STYLES_PACK" footer_styles_gate "${FOOTER_STYLES_SITES[@]}"; }
-candidate_footer_styles_show() { textpack_show "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
-
-# Runs the text pack gate for site $1, then compiles the site's stylesheet as it
+# stylepack_check_site PACK GATE PARTIAL TOKENS SITE
+# Runs the text pack gate for the site, then compiles the site's stylesheet as it
 # is and with the pack's partial and the site's new tokens file, and requires
 # the CSS to be byte-identical. Adds one to GATE_PASSED or GATE_FAILURES.
-candidate_footer_styles_check_site() {
-    local site="$1" dir bin before after rc=0
+stylepack_check_site() {
+    local pack="$1" gate="$2" partial="$3" tokens="$4" site="$5" dir bin before after rc=0 base
     dir="${PROJECTS_DIR}/${site}"
-    if ! textpack_gate_ok "$FOOTER_STYLES_PACK" footer_styles_gate "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "" "$site"; then
+    base="$(dirname -- "$partial")"
+    base="${base#src/styles/}"
+    if ! textpack_gate_ok "$pack" "$gate" "$partial" "$tokens" "" "$site"; then
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
@@ -1320,44 +1327,72 @@ candidate_footer_styles_check_site() {
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
-    if [[ ! -f "${dir}/${FOOTER_STYLES_MAIN_REL}" ]]; then
-        echo "FAIL  ${site}: not found: ${dir}/${FOOTER_STYLES_MAIN_REL}"
+    if [[ ! -f "${dir}/${STYLES_MAIN_REL}" ]]; then
+        echo "FAIL  ${site}: not found: ${dir}/${STYLES_MAIN_REL}"
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
-    before="${SCRATCH}/before/${site}"
-    after="${SCRATCH}/after/${site}"
+    before="${SCRATCH}/before/${pack}/${site}"
+    after="${SCRATCH}/after/${pack}/${site}"
     mkdir -p -- "$before" "$after"
     cp -a -- "${dir}/src/styles/." "${before}/"
     cp -a -- "${dir}/src/styles/." "${after}/"
-    cp -- "$(profile_dir_of "$site")/${FOOTER_STYLES_REL}" "${after}/components/_footer.scss"
-    cp -- "${SCRATCH}/${FOOTER_STYLES_PACK}/${site}.config.ts" "${after}/components/_footer-tokens.scss"
-    compile_css "$bin" "${dir}/node_modules" "${before}/main.scss" "${SCRATCH}/${site}.before.css" || rc=$?
+    cp -- "$(profile_dir_of "$site")/${partial}" "${after}/${base}/$(basename -- "$partial")"
+    cp -- "${SCRATCH}/${pack}/${site}.config.ts" "${after}/${base}/$(basename -- "$tokens")"
+    compile_css "$bin" "${dir}/node_modules" "${before}/main.scss" "${SCRATCH}/${pack}.${site}.before.css" || rc=$?
     if (( rc != 0 )); then
         echo "FAIL  ${site}: current stylesheet does not compile: ${COMPILE_ERR}"
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
-    compile_css "$bin" "${dir}/node_modules" "${after}/main.scss" "${SCRATCH}/${site}.after.css" || rc=$?
+    compile_css "$bin" "${dir}/node_modules" "${after}/main.scss" "${SCRATCH}/${pack}.${site}.after.css" || rc=$?
     if (( rc != 0 )); then
         echo "FAIL  ${site}: stylesheet with the pack's partial does not compile: ${COMPILE_ERR}"
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
-    if cmp -s -- "${SCRATCH}/${site}.before.css" "${SCRATCH}/${site}.after.css"; then
+    if cmp -s -- "${SCRATCH}/${pack}.${site}.before.css" "${SCRATCH}/${pack}.${site}.after.css"; then
         echo "SAME  ${site}: compiled CSS identical"
         GATE_PASSED=$(( GATE_PASSED + 1 ))
     else
         echo "DIFF  ${site}: compiled CSS differs"
-        diff -u -- "${SCRATCH}/${site}.before.css" "${SCRATCH}/${site}.after.css" | head -n 40 || true
+        diff -u -- "${SCRATCH}/${pack}.${site}.before.css" "${SCRATCH}/${pack}.${site}.after.css" | head -n 40 || true
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
     fi
 }
 
+footer_styles_gate() { style_pack_gate "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "$@"; }
+
+candidate_footer_styles_describe() { echo "the footer-styles pack: shared _footer.scss, each site's values in _footer-tokens.scss"; }
+candidate_footer_styles_sites() { printf '%s\n' "${FOOTER_STYLES_SITES[@]}"; }
+candidate_footer_styles_state() { textpack_state "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
+candidate_footer_styles_build() { textpack_build "$FOOTER_STYLES_PACK" footer_styles_gate "${FOOTER_STYLES_SITES[@]}"; }
+candidate_footer_styles_show() { textpack_show "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
+candidate_footer_styles_check_site() { stylepack_check_site "$FOOTER_STYLES_PACK" footer_styles_gate "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "$1"; }
 candidate_footer_styles_targets() { textpack_targets "$FOOTER_STYLES_REL" "${FOOTER_STYLES_SITES[@]}"; }
 candidate_footer_styles_summary() { listing_summary "${#FOOTER_STYLES_SITES[@]}"; }
 candidate_footer_styles_write() { textpack_write "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
 candidate_footer_styles_next() { textpack_next; }
+
+# ---- candidate: buttons-styles
+
+BUTTONS_STYLES_PACK="buttons-styles"
+BUTTONS_STYLES_REL="src/styles/components/_buttons.scss"
+BUTTONS_TOKENS_REL="src/styles/components/_buttons-tokens.scss"
+BUTTONS_STYLES_SITES=(eidetus petlia health-protocol)
+
+buttons_styles_gate() { style_pack_gate "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "$@"; }
+
+candidate_buttons_styles_describe() { echo "the buttons-styles pack: shared _buttons.scss, each site's values in _buttons-tokens.scss"; }
+candidate_buttons_styles_sites() { printf '%s\n' "${BUTTONS_STYLES_SITES[@]}"; }
+candidate_buttons_styles_state() { textpack_state "$BUTTONS_STYLES_PACK" "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+candidate_buttons_styles_build() { textpack_build "$BUTTONS_STYLES_PACK" buttons_styles_gate "${BUTTONS_STYLES_SITES[@]}"; }
+candidate_buttons_styles_show() { textpack_show "$BUTTONS_STYLES_PACK" "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+candidate_buttons_styles_check_site() { stylepack_check_site "$BUTTONS_STYLES_PACK" buttons_styles_gate "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "$1"; }
+candidate_buttons_styles_targets() { textpack_targets "$BUTTONS_STYLES_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+candidate_buttons_styles_summary() { listing_summary "${#BUTTONS_STYLES_SITES[@]}"; }
+candidate_buttons_styles_write() { textpack_write "$BUTTONS_STYLES_PACK" "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+candidate_buttons_styles_next() { textpack_next; }
 
 # ---- candidate: scroll-shared
 
@@ -1580,7 +1615,7 @@ candidate_scroll_shared_next() {
 
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles)
+CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles buttons-styles)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
