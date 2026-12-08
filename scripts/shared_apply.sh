@@ -1411,12 +1411,20 @@ stylepack_check_site() {
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
         return 0
     fi
-    if cmp -s -- "${SCRATCH}/${pack}.${site}.before.css" "${SCRATCH}/${pack}.${site}.after.css"; then
+    local css_before="${SCRATCH}/${pack}.${site}.before.css" css_after="${SCRATCH}/${pack}.${site}.after.css"
+    local lines_before lines_after
+    if cmp -s -- "$css_before" "$css_after"; then
         echo "SAME  ${site}: compiled CSS identical"
+        GATE_PASSED=$(( GATE_PASSED + 1 ))
+    elif diff -q <(grep -v '^[[:space:]]*$' -- "$css_before" || true) <(grep -v '^[[:space:]]*$' -- "$css_after" || true) >/dev/null; then
+        # Sass leaves out the blank line after a rule that ends with an empty nested rule.
+        lines_before="$(grep -c '^[[:space:]]*$' -- "$css_before" || true)"
+        lines_after="$(grep -c '^[[:space:]]*$' -- "$css_after" || true)"
+        echo "SAME  ${site}: compiled CSS identical apart from blank lines (before ${lines_before}, after ${lines_after})"
         GATE_PASSED=$(( GATE_PASSED + 1 ))
     else
         echo "DIFF  ${site}: compiled CSS differs"
-        diff -u -- "${SCRATCH}/${pack}.${site}.before.css" "${SCRATCH}/${pack}.${site}.after.css" | head -n 40 || true
+        diff -u -- "$css_before" "$css_after" | head -n 40 || true
         GATE_FAILURES=$(( GATE_FAILURES + 1 ))
     fi
 }
