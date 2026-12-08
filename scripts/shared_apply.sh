@@ -34,6 +34,13 @@
 #                     written here from each site's current text; each site is
 #                     listed in PROJECT_PACKS. Gate: the site's Footer.tsx equals
 #                     the pack's copy apart from those two lines of text.
+#   scroll-shared     eidetus, petlia and health-protocol take the scroll pack:
+#                     utils/scroll.ts becomes utils/scrollToTop.ts, the
+#                     scrollToTop import in Header.tsx follows it, and the
+#                     pack's ScrollToTop.tsx and useScrolledPast.ts replace the
+#                     sites' copies; each site is listed in PROJECT_PACKS. Gate:
+#                     each file equals the pack's copy apart from the util
+#                     path, and no other file imports utils/scroll.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -1106,9 +1113,228 @@ candidate_footer_next() {
     echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above and config.sh in the toolkit"
 }
 
+# ---- candidate: scroll-shared
+
+SCROLL_PACK="scroll"
+SCROLL_UTIL_OLD="src/utils/scroll.ts"
+SCROLL_UTIL_NEW="src/utils/scrollToTop.ts"
+SCROLL_HEADER_REL="src/components/Header.tsx"
+SCROLL_SITES=(eidetus petlia health-protocol)
+
+# Prints the Python program behind the scroll-shared gate and edit.
+# "check SITE SITE_DIR PROFILE_DIR REL..." prints one OK line or one FAIL line
+# per problem and ends with status 0 or 1; each REL is a file of the pack.
+# "header SITE_DIR OUT" writes Header.tsx with the util import moved to
+# utils/scrollToTop and prints FAIL and ends with status 1 when it cannot.
+scroll_gate_source() {
+    cat <<'PY'
+import re
+import sys
+from pathlib import Path
+
+UTIL_OLD = "src/utils/scroll.ts"
+UTIL_NEW = "src/utils/scrollToTop.ts"
+HEADER = "src/components/Header.tsx"
+OLD_IMPORT = "'../utils/scroll'"
+NEW_IMPORT = "'../utils/scrollToTop'"
+HEADER_IMPORT_RE = re.compile(r"^import \{ scrollToTop \} from '\.\./utils/scroll';$", re.M)
+ANY_IMPORT_RE = re.compile(r"""['"][^'"\n]*utils/scroll['"]""")
+SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def check(site, site_dir, profile_dir, rels):
+    problems = []
+    for rel in rels:
+        if not (profile_dir / rel).is_file():
+            print(f"FAIL  {site}: not found in the profile: {profile_dir / rel}")
+            return 1
+    others = [r for r in rels if r != UTIL_NEW]
+    if UTIL_NEW not in rels:
+        problems.append(f"the scroll pack does not list {UTIL_NEW}")
+    for rel in others:
+        path = site_dir / rel
+        if not path.is_file():
+            problems.append(f"{rel} is missing")
+        elif read(path).replace(OLD_IMPORT, NEW_IMPORT) != read(profile_dir / rel):
+            problems.append(f"{rel} differs from the pack's copy by more than the util import")
+    old = site_dir / UTIL_OLD
+    if not old.is_file():
+        problems.append(f"{UTIL_OLD} is missing")
+    elif read(old) != read(profile_dir / UTIL_NEW):
+        problems.append(f"{UTIL_OLD} differs from the pack's {UTIL_NEW}")
+    if (site_dir / UTIL_NEW).exists():
+        problems.append(f"{UTIL_NEW} exists already")
+    header = site_dir / HEADER
+    if not header.is_file():
+        problems.append(f"{HEADER} is missing")
+    elif len(HEADER_IMPORT_RE.findall(read(header))) != 1:
+        problems.append(f"{HEADER} does not hold exactly one line: import {{ scrollToTop }} from '../utils/scroll';")
+    allowed = set(others) | {HEADER}
+    src = site_dir / "src"
+    for path in sorted(src.rglob("*")) if src.is_dir() else []:
+        rel = path.relative_to(site_dir).as_posix()
+        if path.is_file() and path.suffix in SOURCE_SUFFIXES and rel not in allowed and ANY_IMPORT_RE.search(read(path)):
+            problems.append(f"{rel} imports utils/scroll; the run does not change it")
+    if problems:
+        for problem in problems:
+            print(f"FAIL  {site}: {problem}")
+        return 1
+    print(f"OK    {site}: scroll files equal the pack's copy apart from the util path; only Header.tsx and the pack files import utils/scroll")
+    return 0
+
+
+def main():
+    mode = sys.argv[1]
+    if mode == "check":
+        return check(sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5:])
+    if mode == "header":
+        text = read(Path(sys.argv[2]) / HEADER)
+        if len(HEADER_IMPORT_RE.findall(text)) != 1:
+            print(f"FAIL  {HEADER} does not hold exactly one line: import {{ scrollToTop }} from '../utils/scroll';")
+            return 1
+        Path(sys.argv[3]).write_text(HEADER_IMPORT_RE.sub("import { scrollToTop } from '../utils/scrollToTop';", text), encoding="utf-8")
+        return 0
+    sys.exit("unknown mode: " + mode)
+
+
+sys.exit(main())
+PY
+}
+
+candidate_scroll_shared_describe() {
+    echo "the scroll pack: utils/scroll.ts becomes utils/scrollToTop.ts, ScrollToTop.tsx and useScrolledPast.ts from the pack"
+}
+
+candidate_scroll_shared_sites() {
+    printf '%s\n' "${SCROLL_SITES[@]}"
+}
+
+# Returns 0 when the change is in place, 1 when none of it is, and exits the run
+# with an error when only part of it is. Per site the parts are: the site lists
+# the pack, utils/scroll.ts is gone, utils/scrollToTop.ts equals the pack's, and
+# Header.tsx imports it. The other pack files are not counted: one with no util
+# import equals the pack's copy before the change.
+candidate_scroll_shared_state() {
+    local site present=0 total=0 profile_dir
+    for site in "${SCROLL_SITES[@]}"; do
+        require_pack_site "$site" "$SCROLL_PACK"
+        profile_dir="$(profile_dir_of "$site")"
+        total=$(( total + 4 ))
+        pack_listed "$site" "$SCROLL_PACK" && present=$(( present + 1 ))
+        [[ ! -e "${PROJECTS_DIR}/${site}/${SCROLL_UTIL_OLD}" ]] && present=$(( present + 1 ))
+        cmp -s -- "${profile_dir}/${SCROLL_UTIL_NEW}" "${PROJECTS_DIR}/${site}/${SCROLL_UTIL_NEW}" && present=$(( present + 1 ))
+        grep -qF "import { scrollToTop } from '../utils/scrollToTop';" "${PROJECTS_DIR}/${site}/${SCROLL_HEADER_REL}" 2>/dev/null && present=$(( present + 1 ))
+    done
+    if (( present == total )); then
+        return 0
+    elif (( present == 0 )); then
+        return 1
+    fi
+    die "the change is partly in place (${present} of ${total} parts); finish or undo it with git before running this"
+}
+
+# Stages each site's edited Header.tsx under SCRATCH and the config.sh that
+# lists the sites.
+candidate_scroll_shared_build() {
+    local site line
+    mkdir -p -- "${SCRATCH}/scroll"
+    for site in "${SCROLL_SITES[@]}"; do
+        if ! line="$(python3 -I -c "$(scroll_gate_source)" header "${PROJECTS_DIR}/${site}" "${SCRATCH}/scroll/${site}.Header.tsx")"; then
+            echo "FAIL  ${site}: ${line#FAIL  }"
+            EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
+        fi
+    done
+    stage_pack_config "$SCROLL_PACK" "${SCROLL_SITES[@]}"
+}
+
+# Prints each site's planned Header.tsx change, the files to be written or
+# deleted, and the config.sh change.
+candidate_scroll_shared_show() {
+    local site rel
+    for site in "${SCROLL_SITES[@]}"; do
+        [[ -f "${SCRATCH}/scroll/${site}.Header.tsx" ]] || continue
+        diff -u --label "${site}/${SCROLL_HEADER_REL}" --label "${site}/${SCROLL_HEADER_REL} (planned)" -- \
+            "${PROJECTS_DIR}/${site}/${SCROLL_HEADER_REL}" "${SCRATCH}/scroll/${site}.Header.tsx" || true
+        while IFS= read -r rel; do
+            if [[ "$rel" == "$SCROLL_UTIL_NEW" ]]; then
+                echo "rename ${site}/${SCROLL_UTIL_OLD} -> ${site}/${SCROLL_UTIL_NEW}"
+            else
+                diff -u --label "${site}/${rel}" --label "${site}/${rel} (planned)" -- \
+                    "${PROJECTS_DIR}/${site}/${rel}" "$(profile_dir_of "$site")/${rel}" || true
+            fi
+        done < <(pack_files_of "$(profile_dir_of "$site")" "$SCROLL_PACK")
+        echo
+    done
+    show_pack_config
+}
+
+# Runs the gate for site $1 and adds one to GATE_PASSED or GATE_FAILURES.
+candidate_scroll_shared_check_site() {
+    local site="$1" ok=1 out rels=()
+    mapfile -t rels < <(pack_files_of "$(profile_dir_of "$site")" "$SCROLL_PACK")
+    if ! out="$(python3 -I -c "$(scroll_gate_source)" check "$site" "${PROJECTS_DIR}/${site}" "$(profile_dir_of "$site")" "${rels[@]}")"; then
+        ok=0
+    fi
+    echo "$out"
+    if (( ok )); then
+        GATE_PASSED=$(( GATE_PASSED + 1 ))
+    else
+        GATE_FAILURES=$(( GATE_FAILURES + 1 ))
+    fi
+}
+
+candidate_scroll_shared_targets() {
+    local site rel
+    for site in "${SCROLL_SITES[@]}"; do
+        echo "${PROJECTS_DIR}/${site}/${SCROLL_HEADER_REL}"
+        echo "${PROJECTS_DIR}/${site}/${SCROLL_UTIL_OLD}"
+        while IFS= read -r rel; do
+            [[ "$rel" == "$SCROLL_UTIL_NEW" ]] && continue
+            echo "${PROJECTS_DIR}/${site}/${rel}"
+        done < <(pack_files_of "$(profile_dir_of "$site")" "$SCROLL_PACK")
+    done
+    echo "${SCRIPT_DIR}/config.sh"
+}
+
+candidate_scroll_shared_summary() {
+    listing_summary "${#SCROLL_SITES[@]}"
+}
+
+# Moves utils/scroll.ts to utils/scrollToTop.ts with the pack's text, writes the
+# edited Header.tsx and the pack's other files, then config.sh. A site's
+# previous files stay in git.
+candidate_scroll_shared_write() {
+    local site rel dir
+    for site in "${SCROLL_SITES[@]}"; do
+        dir="${PROJECTS_DIR}/${site}"
+        [[ ! -e "${dir}/${SCROLL_UTIL_NEW}" ]] || die "appeared while running: ${dir}/${SCROLL_UTIL_NEW}"
+        cp -- "$(profile_dir_of "$site")/${SCROLL_UTIL_NEW}" "${dir}/${SCROLL_UTIL_NEW}"
+        echo "wrote ${dir}/${SCROLL_UTIL_NEW}"
+        rm -- "${dir:?}/${SCROLL_UTIL_OLD:?}"
+        echo "removed ${dir}/${SCROLL_UTIL_OLD}"
+        cp -- "${SCRATCH}/scroll/${site}.Header.tsx" "${dir}/${SCROLL_HEADER_REL}"
+        echo "wrote ${dir}/${SCROLL_HEADER_REL}"
+        while IFS= read -r rel; do
+            [[ "$rel" == "$SCROLL_UTIL_NEW" ]] && continue
+            cp -- "$(profile_dir_of "$site")/${rel}" "${dir}/${rel}"
+            echo "wrote ${dir}/${rel}"
+        done < <(pack_files_of "$(profile_dir_of "$site")" "$SCROLL_PACK")
+    done
+    cp -- "${SCRATCH}/config.sh" "${SCRIPT_DIR}/config.sh"
+    echo "wrote ${SCRIPT_DIR}/config.sh"
+}
+
+candidate_scroll_shared_next() {
+    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above and config.sh in the toolkit"
+}
+
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme section layout footer)
+CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
