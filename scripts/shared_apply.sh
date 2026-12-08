@@ -41,6 +41,12 @@
 #                     sites' copies; each site is listed in PROJECT_PACKS. Gate:
 #                     each file equals the pack's copy apart from the util
 #                     path, and no other file imports utils/scroll.
+#   header            eidetus and petlia take the header pack: the shared
+#                     Header.tsx, which imports HEADER_LOGO_TEXT from a
+#                     site-owned utils/header.config.ts written here from each
+#                     site's logo text; each site is listed in PROJECT_PACKS.
+#                     Gate: the site lists the theme and scroll packs, and its
+#                     Header.tsx equals the pack's copy apart from the logo text.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -885,32 +891,37 @@ candidate_layout_summary() { listing_summary "${#LAYOUT_SITES[@]}"; }
 candidate_layout_write() { listing_write; }
 candidate_layout_next() { listing_next; }
 
-# ---- candidate: footer
+# ---- text packs: a component whose site text moves to a site-owned config file
 
-FOOTER_PACK="footer"
-FOOTER_REL="src/components/Footer.tsx"
-FOOTER_CONFIG_REL="src/utils/footer.config.ts"
-FOOTER_SITES=(eidetus petlia health-protocol)
-
-# Prints the Python program behind the footer gate. The pack's Footer.tsx is a
-# template: the two lines of text of a site's footer are the tokens
-# {FOOTER_LINE_ONE} and {FOOTER_LINE_TWO}, and one line imports them from the
-# site's footer.config.ts. A site's footer matches when it equals the template
-# without that import line and with each token replaced by one line of text.
+# Prints the Python program behind the gate of a text pack. The pack's component
+# is a template: each site's text is a token such as {FOOTER_LINE_ONE}, and one
+# line imports the tokens from the site's config file. A site's component matches
+# when it equals the template without that import line and with each token
+# replaced by one line of text (a token that occurs twice takes the same text).
+# The component, config file and import path come from the environment
+# (TP_COMPONENT, TP_CONFIG, TP_IMPORT), and TP_ONE and TP_MANY name one text and
+# several texts in messages.
 # "check SITE SITE_DIR PROFILE_DIR" prints one OK line or one FAIL line and ends
 # with status 0 or 1. "seed SITE_DIR PROFILE_DIR OUT" writes the profile's seed
 # file to OUT with the site's text and prints each value.
-footer_gate_source() {
+text_pack_gate_source() {
     cat <<'PY'
+import os
 import re
 import sys
 from pathlib import Path
 
-FOOTER_REL = "src/components/Footer.tsx"
-CONFIG_REL = "src/utils/footer.config.ts"
-IMPORT_LINE_RE = re.compile(r"^import \{[^}\n]*\} from '\.\./utils/footer\.config';\n", re.M)
+COMPONENT_REL = os.environ["TP_COMPONENT"]
+CONFIG_REL = os.environ["TP_CONFIG"]
+IMPORT_MODULE = os.environ["TP_IMPORT"]
+NAME = os.path.basename(COMPONENT_REL)
+IMPORT_LINE_RE = re.compile(r"^import \{[^}\n]*\} from '" + re.escape(IMPORT_MODULE) + r"';\n", re.M)
 SEED_LINE_RE = re.compile(r"^export const ([A-Z][A-Z0-9_]*) = '[^'\n]*';$", re.M)
 FORBIDDEN = re.compile(r"""['\\{}<>]""")
+
+
+def amount(count):
+    return os.environ["TP_ONE"] if count == 1 else f"{count} " + os.environ["TP_MANY"]
 
 
 def strip_import(template):
@@ -952,20 +963,20 @@ def match(text, template, tokens):
 
 def read_values(site_dir, profile_dir):
     """Returns ({token: literal}, seed text, None) or (None, None, problem)."""
-    for rel in (FOOTER_REL, CONFIG_REL):
+    for rel in (COMPONENT_REL, CONFIG_REL):
         if not (profile_dir / rel).is_file():
             return None, None, f"not found: {profile_dir / rel}"
-    template = (profile_dir / FOOTER_REL).read_text(encoding="utf-8")
+    template = (profile_dir / COMPONENT_REL).read_text(encoding="utf-8")
     seed = (profile_dir / CONFIG_REL).read_text(encoding="utf-8")
     tokens = SEED_LINE_RE.findall(seed)
     if not tokens:
         return None, None, f"{profile_dir / CONFIG_REL} declares no exported text in the expected form"
-    path = site_dir / FOOTER_REL
+    path = site_dir / COMPONENT_REL
     if not path.is_file():
         return None, None, f"not found: {path}"
     values = match(path.read_text(encoding="utf-8"), template, tokens)
     if values is None:
-        return None, None, f"{path} differs from the pack's copy by more than {len(tokens)} lines of text"
+        return None, None, f"{path} differs from the pack's copy by more than {amount(len(tokens))}"
     for token, literal in values.items():
         if FORBIDDEN.search(literal):
             return None, None, f"{path}: the text of {token} holds a character the config cannot carry"
@@ -980,7 +991,7 @@ def main():
         if problem:
             print("FAIL  " + site + ": " + problem)
             return 1
-        print(f"OK    {site}: Footer.tsx equals the pack's copy apart from {len(values)} lines of text")
+        print(f"OK    {site}: {NAME} equals the pack's copy apart from {amount(len(values))}")
         return 0
     if mode == "seed":
         site_dir, profile_dir, out = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
@@ -1004,25 +1015,27 @@ sys.exit(main())
 PY
 }
 
-candidate_footer_describe() {
-    echo "the footer pack: shared Footer.tsx, each site's text in footer.config.ts"
+# Runs the text pack gate: text_pack_gate COMPONENT CONFIG IMPORT ONE MANY MODE ARGS...
+text_pack_gate() {
+    local component="$1" config="$2" module="$3" one="$4" many="$5"
+    shift 5
+    TP_COMPONENT="$component" TP_CONFIG="$config" TP_IMPORT="$module" TP_ONE="$one" TP_MANY="$many" \
+        python3 -I -c "$(text_pack_gate_source)" "$@"
 }
 
-candidate_footer_sites() {
-    printf '%s\n' "${FOOTER_SITES[@]}"
-}
-
+# textpack_state PACK COMPONENT CONFIG SITE...
 # Returns 0 when the change is already in place, 1 when none of it is, and exits
 # the run with an error when only part of it is. Per site the parts are: the site
-# lists the pack, footer.config.ts exists, and Footer.tsx equals the pack's copy.
-candidate_footer_state() {
-    local site present=0 total=0
-    for site in "${FOOTER_SITES[@]}"; do
-        require_pack_site "$site" "$FOOTER_PACK"
+# lists the pack, its config file exists, and its component equals the pack's.
+textpack_state() {
+    local pack="$1" component="$2" config="$3" site present=0 total=0
+    shift 3
+    for site in "$@"; do
+        require_pack_site "$site" "$pack"
         total=$(( total + 3 ))
-        pack_listed "$site" "$FOOTER_PACK" && present=$(( present + 1 ))
-        [[ -f "${PROJECTS_DIR}/${site}/${FOOTER_CONFIG_REL}" ]] && present=$(( present + 1 ))
-        cmp -s -- "$(profile_dir_of "$site")/${FOOTER_REL}" "${PROJECTS_DIR}/${site}/${FOOTER_REL}" && present=$(( present + 1 ))
+        pack_listed "$site" "$pack" && present=$(( present + 1 ))
+        [[ -f "${PROJECTS_DIR}/${site}/${config}" ]] && present=$(( present + 1 ))
+        cmp -s -- "$(profile_dir_of "$site")/${component}" "${PROJECTS_DIR}/${site}/${component}" && present=$(( present + 1 ))
     done
     if (( present == total )); then
         return 0
@@ -1032,46 +1045,58 @@ candidate_footer_state() {
     die "the change is partly in place (${present} of ${total} parts); finish or undo it with git before running this"
 }
 
-# Stages each site's footer.config.ts (the profile's seed with the site's own
-# text) under SCRATCH, and the config.sh that lists the sites. Counts each site
-# whose text cannot be read as an edit failure.
-candidate_footer_build() {
-    local site line
-    mkdir -p -- "${SCRATCH}/footer"
-    for site in "${FOOTER_SITES[@]}"; do
-        if ! line="$(python3 -I -c "$(footer_gate_source)" seed "${PROJECTS_DIR}/${site}" "$(profile_dir_of "$site")" "${SCRATCH}/footer/${site}.config.ts")"; then
+# textpack_build PACK GATE SITE...  (GATE is the name of the pack's gate function)
+# Stages each site's config file (the profile's seed with the site's own text)
+# under SCRATCH, and the config.sh that lists the sites. Counts each site whose
+# text cannot be read as an edit failure.
+textpack_build() {
+    local pack="$1" gate="$2" site line
+    shift 2
+    mkdir -p -- "${SCRATCH}/${pack}"
+    for site in "$@"; do
+        if ! line="$("$gate" seed "${PROJECTS_DIR}/${site}" "$(profile_dir_of "$site")" "${SCRATCH}/${pack}/${site}.config.ts")"; then
             echo "FAIL  ${site}: ${line#FAIL  }"
             EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
         fi
     done
-    stage_pack_config "$FOOTER_PACK" "${FOOTER_SITES[@]}"
+    stage_pack_config "$pack" "$@"
 }
 
-# Prints each site's planned Footer.tsx change, its new footer.config.ts values
-# and the config.sh change.
-candidate_footer_show() {
-    local site
-    for site in "${FOOTER_SITES[@]}"; do
-        [[ -f "${SCRATCH}/footer/${site}.config.ts" ]] || continue
-        diff -u --label "${site}/${FOOTER_REL}" --label "${site}/${FOOTER_REL} (planned)" -- \
-            "${PROJECTS_DIR}/${site}/${FOOTER_REL}" "$(profile_dir_of "$site")/${FOOTER_REL}" || true
-        echo "new file ${site}/${FOOTER_CONFIG_REL}:"
-        grep -E '^export const' "${SCRATCH}/footer/${site}.config.ts"
+# textpack_show PACK COMPONENT CONFIG SITE...
+# Prints each site's planned component change, its new config values and the
+# config.sh change.
+textpack_show() {
+    local pack="$1" component="$2" config="$3" site
+    shift 3
+    for site in "$@"; do
+        [[ -f "${SCRATCH}/${pack}/${site}.config.ts" ]] || continue
+        diff -u --label "${site}/${component}" --label "${site}/${component} (planned)" -- \
+            "${PROJECTS_DIR}/${site}/${component}" "$(profile_dir_of "$site")/${component}" || true
+        echo "new file ${site}/${config}:"
+        grep -E '^export const' "${SCRATCH}/${pack}/${site}.config.ts"
         echo
     done
     show_pack_config
 }
 
-# Runs the gate for site $1 and adds one to GATE_PASSED or GATE_FAILURES.
-candidate_footer_check_site() {
-    local site="$1" ok=1 out
-    if ! out="$(python3 -I -c "$(footer_gate_source)" check "$site" "${PROJECTS_DIR}/${site}" "$(profile_dir_of "$site")")"; then
+# textpack_check_site PACK GATE COMPONENT CONFIG REQUIRES SITE
+# Runs the gate for the site and adds one to GATE_PASSED or GATE_FAILURES. REQUIRES
+# is a space-separated list of packs the site must list already.
+textpack_check_site() {
+    local pack="$1" gate="$2" component="$3" config="$4" requires="$5" site="$6" ok=1 out need
+    if ! out="$("$gate" check "$site" "${PROJECTS_DIR}/${site}" "$(profile_dir_of "$site")")"; then
         ok=0
     fi
     echo "$out"
-    check_pack_overwrite "$site" "$FOOTER_PACK" "$FOOTER_REL" || ok=0
-    if [[ -e "${PROJECTS_DIR}/${site}/${FOOTER_CONFIG_REL}" ]]; then
-        echo "FAIL  ${site}: ${FOOTER_CONFIG_REL} exists; the site owns it and the run does not overwrite it"
+    check_pack_overwrite "$site" "$pack" "$component" || ok=0
+    for need in $requires; do
+        if ! pack_listed "$site" "$need"; then
+            echo "FAIL  ${site}: the ${pack} pack requires the ${need} pack, which ${site} does not list"
+            ok=0
+        fi
+    done
+    if [[ -e "${PROJECTS_DIR}/${site}/${config}" ]]; then
+        echo "FAIL  ${site}: ${config} exists; the site owns it and the run does not overwrite it"
         ok=0
     fi
     if (( ok )); then
@@ -1081,37 +1106,77 @@ candidate_footer_check_site() {
     fi
 }
 
-candidate_footer_targets() {
-    local site
-    for site in "${FOOTER_SITES[@]}"; do
-        echo "${PROJECTS_DIR}/${site}/${FOOTER_REL}"
+# textpack_targets COMPONENT SITE...
+textpack_targets() {
+    local component="$1" site
+    shift
+    for site in "$@"; do
+        echo "${PROJECTS_DIR}/${site}/${component}"
     done
     echo "${SCRIPT_DIR}/config.sh"
 }
 
-candidate_footer_summary() {
-    listing_summary "${#FOOTER_SITES[@]}"
-}
-
-# Writes each site's footer.config.ts (never over an existing file) and the
-# shared Footer.tsx, then config.sh.
-candidate_footer_write() {
-    local site dest
-    for site in "${FOOTER_SITES[@]}"; do
-        dest="${PROJECTS_DIR}/${site}/${FOOTER_CONFIG_REL}"
+# textpack_write PACK COMPONENT CONFIG SITE...
+# Writes each site's config file (never over an existing file) and the shared
+# component, then config.sh.
+textpack_write() {
+    local pack="$1" component="$2" config="$3" site dest
+    shift 3
+    for site in "$@"; do
+        dest="${PROJECTS_DIR}/${site}/${config}"
         [[ ! -e "$dest" ]] || die "appeared while running: ${dest}"
-        cp -- "${SCRATCH}/footer/${site}.config.ts" "$dest"
+        cp -- "${SCRATCH}/${pack}/${site}.config.ts" "$dest"
         echo "wrote ${dest}"
-        cp -- "$(profile_dir_of "$site")/${FOOTER_REL}" "${PROJECTS_DIR}/${site}/${FOOTER_REL}"
-        echo "wrote ${PROJECTS_DIR}/${site}/${FOOTER_REL}"
+        cp -- "$(profile_dir_of "$site")/${component}" "${PROJECTS_DIR}/${site}/${component}"
+        echo "wrote ${PROJECTS_DIR}/${site}/${component}"
     done
     cp -- "${SCRATCH}/config.sh" "${SCRIPT_DIR}/config.sh"
     echo "wrote ${SCRIPT_DIR}/config.sh"
 }
 
-candidate_footer_next() {
+textpack_next() {
     echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above and config.sh in the toolkit"
 }
+
+# ---- candidate: footer
+
+FOOTER_PACK="footer"
+FOOTER_REL="src/components/Footer.tsx"
+FOOTER_CONFIG_REL="src/utils/footer.config.ts"
+FOOTER_SITES=(eidetus petlia health-protocol)
+
+footer_gate() { text_pack_gate "$FOOTER_REL" "$FOOTER_CONFIG_REL" "../utils/footer.config" "1 line of text" "lines of text" "$@"; }
+
+candidate_footer_describe() { echo "the footer pack: shared Footer.tsx, each site's text in footer.config.ts"; }
+candidate_footer_sites() { printf '%s\n' "${FOOTER_SITES[@]}"; }
+candidate_footer_state() { textpack_state "$FOOTER_PACK" "$FOOTER_REL" "$FOOTER_CONFIG_REL" "${FOOTER_SITES[@]}"; }
+candidate_footer_build() { textpack_build "$FOOTER_PACK" footer_gate "${FOOTER_SITES[@]}"; }
+candidate_footer_show() { textpack_show "$FOOTER_PACK" "$FOOTER_REL" "$FOOTER_CONFIG_REL" "${FOOTER_SITES[@]}"; }
+candidate_footer_check_site() { textpack_check_site "$FOOTER_PACK" footer_gate "$FOOTER_REL" "$FOOTER_CONFIG_REL" "" "$1"; }
+candidate_footer_targets() { textpack_targets "$FOOTER_REL" "${FOOTER_SITES[@]}"; }
+candidate_footer_summary() { listing_summary "${#FOOTER_SITES[@]}"; }
+candidate_footer_write() { textpack_write "$FOOTER_PACK" "$FOOTER_REL" "$FOOTER_CONFIG_REL" "${FOOTER_SITES[@]}"; }
+candidate_footer_next() { textpack_next; }
+
+# ---- candidate: header
+
+HEADER_PACK="header"
+HEADER_REL="src/components/Header.tsx"
+HEADER_CONFIG_REL="src/utils/header.config.ts"
+HEADER_SITES=(eidetus petlia)
+
+header_gate() { text_pack_gate "$HEADER_REL" "$HEADER_CONFIG_REL" "../utils/header.config" "the logo text" "logo texts" "$@"; }
+
+candidate_header_describe() { echo "the header pack: shared Header.tsx, each site's logo text in header.config.ts"; }
+candidate_header_sites() { printf '%s\n' "${HEADER_SITES[@]}"; }
+candidate_header_state() { textpack_state "$HEADER_PACK" "$HEADER_REL" "$HEADER_CONFIG_REL" "${HEADER_SITES[@]}"; }
+candidate_header_build() { textpack_build "$HEADER_PACK" header_gate "${HEADER_SITES[@]}"; }
+candidate_header_show() { textpack_show "$HEADER_PACK" "$HEADER_REL" "$HEADER_CONFIG_REL" "${HEADER_SITES[@]}"; }
+candidate_header_check_site() { textpack_check_site "$HEADER_PACK" header_gate "$HEADER_REL" "$HEADER_CONFIG_REL" "theme scroll" "$1"; }
+candidate_header_targets() { textpack_targets "$HEADER_REL" "${HEADER_SITES[@]}"; }
+candidate_header_summary() { listing_summary "${#HEADER_SITES[@]}"; }
+candidate_header_write() { textpack_write "$HEADER_PACK" "$HEADER_REL" "$HEADER_CONFIG_REL" "${HEADER_SITES[@]}"; }
+candidate_header_next() { textpack_next; }
 
 # ---- candidate: scroll-shared
 
@@ -1334,7 +1399,7 @@ candidate_scroll_shared_next() {
 
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared)
+CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
