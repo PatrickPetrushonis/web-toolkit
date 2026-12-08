@@ -89,6 +89,14 @@
       "seed": [
         "src/utils/header.config.ts"
       ]
+    },
+    "footer-styles": {
+      "files": [
+        "src/styles/components/_footer.scss"
+      ],
+      "seed": [
+        "src/styles/components/_footer-tokens.scss"
+      ]
     }
   },
   "required_lines": {

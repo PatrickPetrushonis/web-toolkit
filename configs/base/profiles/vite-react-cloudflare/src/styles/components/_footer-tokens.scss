@@ -1,0 +1,9 @@
+@use '../utilities' as *;
+
+// Footer values. A value left null leaves its declaration out of the
+// compiled CSS.
+$background-color: null;
+$background-image: null;
+$border-top: null;
+$box-sizing: null;
+$signature-color: null;

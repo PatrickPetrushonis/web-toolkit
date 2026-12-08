@@ -1,0 +1,40 @@
+@use '../utilities' as *;
+@use 'footer-tokens' as tokens;
+
+.footer-container {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background-color: tokens.$background-color;
+  background-image: tokens.$background-image;
+  border-top: tokens.$border-top;
+  box-sizing: tokens.$box-sizing;
+  min-height: $footer-height;
+  width: 100%;
+
+  :focus-visible { outline-color: color(gray, light); }
+
+  .footer-controls {
+    position: relative;
+    height: auto;
+    margin: 0 auto;
+    max-width: $large-screen;
+    text-align: left;
+
+    @include breakpoint($small-screen) { text-align: center; }
+  }
+
+  .footer-signature {
+    color: tokens.$signature-color;
+    display: inline-block;
+    font-size: 12px;
+    line-height: 16px;
+    margin: $space-sm;
+
+    @include breakpoint($small-screen) {
+      line-height: $footer-height;
+      margin: 0;
+      text-align: center;
+    }
+  }
+}
