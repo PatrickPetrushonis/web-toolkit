@@ -39,7 +39,6 @@ CC_SELF="$CC_SCRIPT_DIR/astro_css_check.sh"
 CC_PROFILE="astro-static"
 
 [[ -f "$CC_SCRIPT_DIR/config.sh" ]] || die "missing config: $CC_SCRIPT_DIR/config.sh"
-# See astro_sass_patch.sh for how config.sh is sourced.
 SCRIPTS_DIR="$CC_SCRIPT_DIR"
 set +u
 # shellcheck source=/dev/null
