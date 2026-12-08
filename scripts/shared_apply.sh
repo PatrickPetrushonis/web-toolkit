@@ -57,6 +57,8 @@
 #                     compiles to byte-identical CSS before and after.
 #   buttons-styles    the same for _buttons.scss and _buttons-tokens.scss in
 #                     eidetus, petlia and health-protocol.
+#   header-styles     the same for _header.scss and _header-tokens.scss in
+#                     eidetus and petlia; health-protocol keeps its own partial.
 #
 # Adding a candidate: write the functions candidate_<id>_<hook> for each hook
 # listed in HOOKS, where <id> is the candidate name with "-" written as "_",
@@ -1225,8 +1227,9 @@ PARTIAL_REL = os.environ["SP_PARTIAL"]
 TOKENS_REL = os.environ["SP_TOKENS"]
 NAME = os.path.basename(PARTIAL_REL)
 LOAD_LINE_RE = re.compile(r"^@use '[a-z-]+' as tokens;$")
-TOKEN_LINE_RE = re.compile(r"^(\s*)([a-z-]+): tokens\.\$([a-z-]+);$")
-VALUE_RE = re.compile(r"^(\s*)([a-z-]+): ([^;{}]+);$")
+# A token line: the text before the property, the property, the token, the text
+# after the semicolon (a one-line rule keeps its closing brace there).
+TOKEN_LINE_RE = re.compile(r"^(.*?)([a-z-]+): tokens\.\$([a-z-]+);(.*)$")
 SEED_LINE_RE = re.compile(r"^\$([a-z-]+): null;$", re.M)
 
 
@@ -1243,10 +1246,12 @@ def match(text, template):
                 return None
             j += 1
             continue
-        indent, prop, name = token.groups()
-        found = VALUE_RE.match(actual[j]) if j < len(actual) else None
-        if found is not None and found.group(1) == indent and found.group(2) == prop:
-            values[name] = found.group(3)
+        before, prop, name, after = token.groups()
+        found = None
+        if j < len(actual):
+            found = re.fullmatch(re.escape(before + prop) + r": ([^;{}]+);" + re.escape(after), actual[j])
+        if found is not None:
+            values[name] = found.group(1)
             j += 1
         else:
             values[name] = None
@@ -1393,6 +1398,26 @@ candidate_buttons_styles_targets() { textpack_targets "$BUTTONS_STYLES_REL" "${B
 candidate_buttons_styles_summary() { listing_summary "${#BUTTONS_STYLES_SITES[@]}"; }
 candidate_buttons_styles_write() { textpack_write "$BUTTONS_STYLES_PACK" "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "${BUTTONS_STYLES_SITES[@]}"; }
 candidate_buttons_styles_next() { textpack_next; }
+
+# ---- candidate: header-styles
+
+HEADER_STYLES_PACK="header-styles"
+HEADER_STYLES_REL="src/styles/components/_header.scss"
+HEADER_TOKENS_REL="src/styles/components/_header-tokens.scss"
+HEADER_STYLES_SITES=(eidetus petlia)
+
+header_styles_gate() { style_pack_gate "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "$@"; }
+
+candidate_header_styles_describe() { echo "the header-styles pack: shared _header.scss, each site's values in _header-tokens.scss"; }
+candidate_header_styles_sites() { printf '%s\n' "${HEADER_STYLES_SITES[@]}"; }
+candidate_header_styles_state() { textpack_state "$HEADER_STYLES_PACK" "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "${HEADER_STYLES_SITES[@]}"; }
+candidate_header_styles_build() { textpack_build "$HEADER_STYLES_PACK" header_styles_gate "${HEADER_STYLES_SITES[@]}"; }
+candidate_header_styles_show() { textpack_show "$HEADER_STYLES_PACK" "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "${HEADER_STYLES_SITES[@]}"; }
+candidate_header_styles_check_site() { stylepack_check_site "$HEADER_STYLES_PACK" header_styles_gate "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "$1"; }
+candidate_header_styles_targets() { textpack_targets "$HEADER_STYLES_REL" "${HEADER_STYLES_SITES[@]}"; }
+candidate_header_styles_summary() { listing_summary "${#HEADER_STYLES_SITES[@]}"; }
+candidate_header_styles_write() { textpack_write "$HEADER_STYLES_PACK" "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "${HEADER_STYLES_SITES[@]}"; }
+candidate_header_styles_next() { textpack_next; }
 
 # ---- candidate: scroll-shared
 
@@ -1615,7 +1640,7 @@ candidate_scroll_shared_next() {
 
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles buttons-styles)
+CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles buttons-styles header-styles)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.
