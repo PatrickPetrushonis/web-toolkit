@@ -1,0 +1,56 @@
+@use '../utilities' as *;
+@use 'header-tokens' as tokens;
+
+// Header bar: a fixed brand bar, identical in both themes.
+// Script-toggled: .header-container--slim on .header-container (set by
+// Header.tsx). .fixed is written into the markup by Header.tsx.
+.header-container {
+  position: fixed;
+  top: -$header-height-mobile;
+  background-color: tokens.$background-color;
+  background-image: tokens.$background-image;
+  border-bottom: tokens.$border-bottom;
+  opacity: 0;
+  overflow: hidden;
+  transition: $transition;
+  visibility: hidden;
+  width: 100%;
+  z-index: $header-container;
+
+  &.fixed {
+    top: 0;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .button {
+    background-color: tokens.$button-background-color;
+    border: tokens.$button-border;
+    border-radius: tokens.$button-border-radius;
+    font-weight: 700;
+    margin: $space-sm 0;
+  }
+
+  :focus-visible { outline-color: tokens.$focus-outline-color; }
+}
+
+.header-container--slim {
+  @include breakpoint($small-screen) {
+    .button {
+      margin: 0;
+    }
+  }
+}
+
+.header-controls {
+  height: auto;
+  margin: 0 auto;
+  max-width: $large-screen;
+  overflow: hidden;
+
+  .header-logo {
+    float: left;
+    line-height: 33px;
+    margin: 0 0 0 $space-md;
+  }
+}

@@ -89,6 +89,14 @@
       "seed": [
         "src/styles/components/_buttons-tokens.scss"
       ]
+    },
+    "header-styles": {
+      "files": [
+        "src/styles/components/_header.scss"
+      ],
+      "seed": [
+        "src/styles/components/_header-tokens.scss"
+      ]
     }
   },
   "required_lines": {
