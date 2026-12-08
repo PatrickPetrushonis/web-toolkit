@@ -47,10 +47,10 @@ declare -A PROJECT_PROFILE=(
 # project. A project that is absent here takes no pack.
 declare -A PROJECT_PACKS=(
     [alumni]="theme"
-    [eidetus]="theme section layout footer scroll header"
-    [petlia]="theme section layout footer scroll header"
+    [eidetus]="theme section layout footer scroll header footer-styles"
+    [petlia]="theme section layout footer scroll header footer-styles"
     [nine-lives-ikigai]="theme"
-    [health-protocol]="theme section layout footer scroll"
+    [health-protocol]="theme section layout footer scroll footer-styles"
 )
 
 # Sets PACK_ARGS to "--pack NAME" for each pack of project $1.
