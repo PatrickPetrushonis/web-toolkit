@@ -30,7 +30,7 @@
 # ORIGINAL_REF defaults to the `original ref:` line in /tmp/SITE_verify.log.
 
 # No -e: runs every check and reports each; see summary.
-set -u
+set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
