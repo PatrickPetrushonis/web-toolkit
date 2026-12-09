@@ -474,6 +474,28 @@ committed separately.
 | `astro_inventory.sh [PROJECT]` | The `astro-static` project's committed `HEAD` and the profiles | `logs/shared/astro/` |
 | `astro_css_check.sh record\|compare [PROJECT]` | The CSS the project builds | A record of CSS hashes |
 
+## Migration and audit tools
+
+These scripts move a site onto a profile and compare the result with the
+site's original build. None commits or pushes. Output goes to the terminal
+and to `/tmp/SITE_PHASE.log`.
+
+```bash
+./scripts/site_migrate.sh SITE verify
+./scripts/site_inventory.sh SITE gather
+```
+
+| Script | Purpose |
+|---|---|
+| `site_migrate.sh SITE PHASE` | One phase of a migration: `apply`, `deps`, `clean`, `fixaudit`, `audit`, `layout` or `verify`. `verify` runs the stale-reference scan, the style checker, lint, `npm audit` at high and up, the build, the built-CSS scan, the color audit and the layout audit |
+| `color_audit.sh`, `color_audit.py` | Build the original (a commit before the migration) and the current site, and compare the colors each renders. `site_migrate.sh audit` runs them |
+| `layout_audit.py` | Compares type, spacing and layout of the two builds at several widths. `site_migrate.sh layout` runs it with the Python in `LAYOUT_PY` (default `~/.venvs/layout_audit/bin/python`, a virtual environment with `playwright` and its Chromium). It reads `LAYOUT_AUDIT_TOLERANCE` and `LAYOUT_AUDIT_PROBE` |
+| `site_inventory.sh SITE MODE` | `gather` and `verify` print the remaining layout differences with their markup and rules; `grep` and `diff` search the original against the working tree; `accept "REASON"` writes the remaining differences into the site profile's `## 0.18 Layout audit exceptions` table and is the only mode that writes |
+
+The audits read the original ref from `original_ref()` in
+`site_migrate.sh` and the original theme from `original_theme()`; a new site
+is added to both.
+
 ## Hand-authored files are never auto-applied
 
 GitHub Pages has no server-side rewrite, so a hard refresh or direct
