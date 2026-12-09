@@ -4,6 +4,7 @@
 # (git archive, not a worktree: the repository is not touched), then runs
 # color_audit.py on the two stylesheets.
 #   usage: color_audit.sh SITE REF THEME      REF is a commit or auto; THEME is light or dark
+# No -e: runs every check and reports each; see summary.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

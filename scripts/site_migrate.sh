@@ -8,6 +8,7 @@
 #   layout  layout and type audit (layout_audit.py) of the builds the audit phase leaves in /tmp/color_audit_SITE
 #   verify  stale references, style checker, lint, npm audit (high and up), build, built-CSS scan, color audit, layout audit
 # Output goes to the terminal and to /tmp/SITE_PHASE.log. No commits, no pushes.
+# No -e: runs every check and reports each; see summary.
 set -uo pipefail
 
 # The sibling scripts (color_audit.sh, color_audit.py, layout_audit.py) are found next to this file.
