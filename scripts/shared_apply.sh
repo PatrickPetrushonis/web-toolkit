@@ -47,6 +47,13 @@
 #                     site's logo text; each site is listed in PROJECT_PACKS.
 #                     Gate: the site lists the theme and scroll packs, and its
 #                     Header.tsx equals the pack's copy apart from the logo text.
+#   page-layout       eidetus and petlia take the page-layout pack: the shared
+#                     Layout.tsx, which imports SITE_NAME from a site-owned
+#                     utils/layout.config.ts written here from each site's name
+#                     in the page title; each site is listed in PROJECT_PACKS.
+#                     Gate: the site lists the layout, footer, scroll and header
+#                     packs, and its Layout.tsx equals the pack's copy apart
+#                     from the site name. health-protocol keeps its own Layout.tsx.
 #   footer-styles     eidetus, petlia and health-protocol take the footer-styles
 #                     pack: the shared _footer.scss, whose differing declarations
 #                     read their values from a site-owned _footer-tokens.scss
@@ -957,13 +964,14 @@ def match(text, template, tokens):
     body = strip_import(template)
     if body is None:
         return None
-    alternatives = "|".join(re.escape("{" + token + "}") for token in tokens)
+    alternatives = "|".join(r"\$?" + re.escape("{" + token + "}") for token in tokens)
     pieces = re.split("(" + alternatives + ")", body)
     seen = []
     pattern = ""
     for piece in pieces:
-        name = piece[1:-1]
-        if piece.startswith("{") and name in tokens:
+        bare = piece[1:] if piece.startswith("$") else piece
+        name = bare[1:-1]
+        if bare.startswith("{") and name in tokens:
             if name in seen:
                 pattern += "(?P=" + name + ")"
             else:
@@ -1201,6 +1209,26 @@ candidate_header_targets() { textpack_targets "$HEADER_REL" "${HEADER_SITES[@]}"
 candidate_header_summary() { listing_summary "${#HEADER_SITES[@]}"; }
 candidate_header_write() { textpack_write "$HEADER_PACK" "$HEADER_REL" "$HEADER_CONFIG_REL" "${HEADER_SITES[@]}"; }
 candidate_header_next() { textpack_next; }
+
+# ---- candidate: page-layout
+
+PAGE_LAYOUT_PACK="page-layout"
+PAGE_LAYOUT_REL="src/components/Layout.tsx"
+PAGE_LAYOUT_CONFIG_REL="src/utils/layout.config.ts"
+PAGE_LAYOUT_SITES=(eidetus petlia)
+
+page_layout_gate() { text_pack_gate "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "../utils/layout.config" "the site name" "site names" "$@"; }
+
+candidate_page_layout_describe() { echo "the page-layout pack: shared Layout.tsx, each site's name in layout.config.ts"; }
+candidate_page_layout_sites() { printf '%s\n' "${PAGE_LAYOUT_SITES[@]}"; }
+candidate_page_layout_state() { textpack_state "$PAGE_LAYOUT_PACK" "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+candidate_page_layout_build() { textpack_build "$PAGE_LAYOUT_PACK" page_layout_gate "${PAGE_LAYOUT_SITES[@]}"; }
+candidate_page_layout_show() { textpack_show "$PAGE_LAYOUT_PACK" "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+candidate_page_layout_check_site() { textpack_check_site "$PAGE_LAYOUT_PACK" page_layout_gate "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "layout footer scroll header" "$1"; }
+candidate_page_layout_targets() { textpack_targets "$PAGE_LAYOUT_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+candidate_page_layout_summary() { listing_summary "${#PAGE_LAYOUT_SITES[@]}"; }
+candidate_page_layout_write() { textpack_write "$PAGE_LAYOUT_PACK" "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+candidate_page_layout_next() { textpack_next; }
 
 # ---- candidate: footer-styles
 
@@ -1723,7 +1751,7 @@ candidate_scroll_shared_next() {
 
 # ---- registry
 
-CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles buttons-styles header-styles sections-styles)
+CANDIDATES=(grid-wide-screen theme section layout footer scroll-shared header footer-styles buttons-styles header-styles sections-styles page-layout)
 # registry end
 
 # Runs hook $1 of the selected candidate with the remaining arguments.

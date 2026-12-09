@@ -419,6 +419,7 @@ profile defines its packs in the `packs` field of its `manifest.json`:
 | `buttons-styles` | `src/styles/components/_buttons.scss` | `_buttons-tokens.scss` | themed, cloudflare |
 | `header-styles` | `src/styles/components/_header.scss` | `_header-tokens.scss` | themed, cloudflare |
 | `sections-styles` | `src/styles/components/_sections.scss` | `_sections-tokens.scss` | themed, cloudflare |
+| `page-layout` | `src/components/Layout.tsx` | `src/utils/layout.config.ts` | themed only |
 
 `vite-react` and `astro-static` define no pack.
 
