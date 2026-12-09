@@ -10,6 +10,9 @@ client-routed SPAs deployed to Cloudflare, `vite-react-themed` for
 `vite-react` with the shared SCSS library). Profiles are never mixed;
 see "Master/child relationship" below for why.
 
+Pieces that several sites share (components, hooks, style partials) ship as
+**packs**: a profile defines them and a project opts in; see "Packs" below.
+
 ## Layout
 
 ```
@@ -44,6 +47,8 @@ web/
 │           │   ├── scripts/check_styles.py
 │           │   ├── src/styles/utilities/  _functions, _helpers, _index, _mixins, _themes
 │           │   ├── src/styles/base/       _app-root, _base, _grid
+│           │   ├── src/components, src/hooks, src/utils, src/styles/components,
+│           │   │   public/app/img/   (pack files and seeds, see Packs)
 │           │   └── .github/workflows/deploy.yml
 │           ├── astro-static/     (prerendering static-site generation)
 │           │   ├── manifest.json
@@ -66,6 +71,8 @@ web/
 │               ├── vite.config.ts
 │               ├── tool-roles.json
 │               ├── scripts/check_styles.py
+│               ├── src/components, src/hooks, src/utils, src/styles/components,
+│               │   public/app/img/   (pack files and seeds, see Packs)
 │               └── .github/workflows/deploy-cloudflare.yml
 └── scripts/
     ├── init.sh
@@ -76,6 +83,11 @@ web/
     ├── inventory.sh
     ├── web.sh
     ├── config.sh
+    ├── shared_apply.sh
+    ├── shared_audit.sh
+    ├── shell_audit.sh
+    ├── astro_inventory.sh
+    ├── astro_css_check.sh
     └── lib/
         └── common.sh
 ```
@@ -89,8 +101,7 @@ you pass in.
 
 Per this project's repo conventions, a `scripts/` directory is expected
 to carry its own `scripts/lint.sh` (the `llm/scripts/lint.sh` template
-pattern). That file isn't included here; paste its contents in if you
-want it added rather than have one reconstructed from scratch.
+pattern). No `lint.sh` is tracked in `scripts/` yet.
 
 ## Prerequisites
 
@@ -98,6 +109,7 @@ Linux only. `bash` 4.0+, `node` 20+ (see below), `npm`, `git`, `jq`, `flock`
 (`util-linux`), `sha256sum` (`coreutils`): all standard on any Linux
 distribution. Every script checks for these at startup and fails
 immediately with a clear error if one is missing (see `lib/common.sh`).
+The shared-library scripts and `scripts/check_styles.py` also need `python3`.
 
 The `vite-react` profile's `package.json` sets `engines.node` to
 `^20.19.0 || >=22.12.0`, and its `.nvmrc` pins `24`. The startup check
@@ -188,10 +200,13 @@ exactly one enforced baseline per category, chosen once per project, at
   (`origin/HEAD`, else the checked-out branch), counts a mismatch as
   drift, and refuses `--apply` until it is fixed, since the workflow
   would never trigger. `required_lines`: a map from a project file to
-  lines the file must contain (every profile requires `.env`, `.env.*`
-  and `!.env.example` in `.gitignore`); `update.sh` and `init.sh`
+  lines the file must contain (every profile requires at least `.env`,
+  `.env.*` and `!.env.example` in `.gitignore`; a profile may require
+  more); `update.sh` and `init.sh`
   append each missing line after the file's existing content, keep
-  every other line, and count a file with a missing line as drift.
+  every other line, and count a file with a missing line as drift. `packs`: a map from a
+  pack name to the pack's `files` and `seed` lists, enforced only for the
+  packs a run names (see "Packs" below).
 - `manifest.json` also declares `scaffold_command` (the actual
   `npm create ...` invocation `init.sh` runs, since a Vite scaffold and
   an Astro scaffold are different tools entirely) and
@@ -325,6 +340,11 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 | `inventory.sh` | A legacy gulp+nunjucks site | Read-only report of the site's git state, `package.json`, files, gulp tasks, templates, data and assets; with `--dump` it also writes the source files a port is written from |
 | `web.sh` | One or all of the projects named in `scripts/config.sh` | Runs `update.sh`, `preflight.sh` and `verify.sh` over them and prints one summary line per project; see below |
 | `preflight.sh` | An existing project, before changing it | Applies `update.sh` to a temporary copy, verifies the copy before and after, and lists the files that would change; the real project is never written |
+| `shared_apply.sh` | Existing projects | Applies one registered shared-library candidate to the toolkit and its sites: a change that makes a file identical in every site that carries it while each site keeps its own values. Refuses to write unless the candidate's gate passes for every site in scope and every target file is committed and unmodified |
+| `shared_audit.sh` | Every project in `scripts/config.sh` | Read-only audit, by phase, of what the projects hold in common; reads each project's committed `HEAD` and writes reports under `logs/shared/` |
+| `shell_audit.sh` | Every project | Read-only; groups the sites' shell files by kind and base name and reports how the variants differ; writes under `logs/shared/shell/` |
+| `astro_inventory.sh` | The `astro-static` project | Read-only inventory of the project against the profiles; writes under `logs/shared/astro/` |
+| `astro_css_check.sh` | The `astro-static` project | `record` hashes the CSS the project builds; `compare` checks a later build against that record |
 
 `init.sh`, `update.sh` and `convert.sh` require both `--master-config`
 (the profiles root) and `--profile` (which one), and default to a
@@ -357,8 +377,102 @@ Rather than guess this from whether `App.tsx` happens to exist,
 `update.sh` reads the resolved profile's `manifest.json`
 `route_parity_check` field: `"vite-react-spa"` runs the check, anything else skips it with an
 explicit log line stating why, not a silent file-not-found fallback.
-All three current profiles declare `"none"`: none of their
+All four profiles declare `"none"`: none of their
 `vite.config.ts` files has a `routes` array to compare.
+
+## Packs
+
+A pack is a named set of files that a profile ships to the projects that
+adopt it, so one implementation reaches every adopter byte for byte. A
+profile defines its packs in the `packs` field of its `manifest.json`:
+
+```json
+"packs": {
+  "scroll": {
+    "files": ["src/components/ScrollToTop.tsx", "src/hooks/useScrolledPast.ts", "src/utils/scrollToTop.ts"],
+    "seed": ["public/app/img/icon-arrow-up.svg"]
+  }
+}
+```
+
+- `files` are overwritten on every `update.sh --apply`, like `always_copy`.
+- `seed` files are copied only when absent. After the first copy the site
+  owns them: a config module with the site's values, a style tokens file,
+  an image.
+- A run enforces only the packs it names: `update.sh --pack NAME`
+  (repeatable), also accepted by `init.sh`, `preflight.sh` and
+  `convert.sh`. `PROJECT_PACKS` in `scripts/config.sh` lists each
+  project's packs and `project_pack_args` turns that list into `--pack`
+  arguments; a project absent from `PROJECT_PACKS` takes no pack.
+  `PROJECT_PACKS` is the record of which project adopts which pack.
+- A pack dropped from a project leaves its files behind.
+
+| Pack | Files | Seed | Defined in |
+|---|---|---|---|
+| `theme` | `src/components/ThemeToggle.tsx`, `src/utils/theme.ts` | `src/utils/theme.config.ts` | themed, cloudflare |
+| `scroll` | `src/components/ScrollToTop.tsx`, `src/hooks/useScrolledPast.ts`, `src/utils/scrollToTop.ts` | `public/app/img/icon-arrow-up.svg` | themed, cloudflare |
+| `section` | `src/components/PageSection.tsx` | none | themed, cloudflare |
+| `layout` | `src/hooks/useElementHeight.ts` | none | themed, cloudflare |
+| `footer` | `src/components/Footer.tsx` | `src/utils/footer.config.ts` | themed, cloudflare |
+| `header` | `src/components/Header.tsx` | `src/utils/header.config.ts` | themed only |
+| `footer-styles` | `src/styles/components/_footer.scss` | `_footer-tokens.scss` | themed, cloudflare |
+| `buttons-styles` | `src/styles/components/_buttons.scss` | `_buttons-tokens.scss` | themed, cloudflare |
+| `header-styles` | `src/styles/components/_header.scss` | `_header-tokens.scss` | themed, cloudflare |
+| `sections-styles` | `src/styles/components/_sections.scss` | `_sections-tokens.scss` | themed, cloudflare |
+
+`vite-react` and `astro-static` define no pack.
+
+How a pack lets sites differ without a second copy:
+
+- **Component packs** read the site's values from the seeded
+  `src/utils/<pack>.config.ts`. `theme.ts` imports `THEME_TOGGLE` and
+  `DEFAULT_THEME` from `theme.config.ts`; `Footer.tsx` imports
+  `FOOTER_LINE_ONE` and `FOOTER_LINE_TWO` from `footer.config.ts`.
+- **Style packs** hold `property: tokens.$name;` lines and load the
+  site's seeded `_<component>-tokens.scss` with `@use '<component>-tokens'
+  as tokens;`. The tokens file sets each token to a value or to `null`;
+  Sass omits a declaration whose value is `null`, so a site that leaves a
+  token `null` compiles exactly as before. The site's own `main.scss`
+  keeps the `@use` line that loads the partial, because the load order is
+  the cascade.
+- **Requirements.** The `header` pack needs the `theme` and `scroll`
+  packs; its candidate fails the gate for a project that does not list
+  them.
+- **Adoption never changes a page.** A candidate moves a project onto a
+  pack only when the project's file equals the pack's copy apart from the
+  values the seed holds, and, for style packs, when the project's compiled
+  CSS is identical before and after (blank lines ignored).
+
+## Shared-library tools
+
+`shared_apply.sh` moves a project onto a pack; the audit scripts measure
+what the projects share. Only `shared_apply.sh` writes to a project, and
+it commits and pushes nothing.
+
+```bash
+./scripts/shared_apply.sh --list
+./scripts/shared_apply.sh footer-styles
+./scripts/shared_apply.sh footer-styles --apply
+./scripts/web.sh drift
+./scripts/web.sh verify
+```
+
+`--list` names every registered candidate. A candidate name alone is a
+dry run: it prints the planned edits, runs the gate on every site in
+scope and writes only the log. `--sass PATH` names the Sass executable
+for a candidate that compiles stylesheets; the default is each site's
+`node_modules/.bin/sass`. `--apply` writes only when the candidate's gate passes for
+every site in scope and every target file is committed and unmodified.
+One candidate runs at a time; after `--apply`, `web.sh drift` and
+`web.sh verify` check every project, and the toolkit and each site are
+committed separately.
+
+| Script | Reads | Writes |
+|---|---|---|
+| `shared_audit.sh PHASE` | Each project's committed `HEAD` | `logs/shared/` |
+| `shell_audit.sh` | Each project's committed `HEAD` | `logs/shared/shell/` |
+| `astro_inventory.sh [PROJECT]` | The `astro-static` project's committed `HEAD` and the profiles | `logs/shared/astro/` |
+| `astro_css_check.sh record\|compare [PROJECT]` | The CSS the project builds | A record of CSS hashes |
 
 ## Hand-authored files are never auto-applied
 
@@ -413,9 +527,10 @@ values themselves, which live in
 stale here if repeated.
 
 The profile is the configuration the five migrated projects (petlia,
-nine-lives-ikigai, alumni, eidetus, play-eidetus) run. Each passed
+nine-lives-ikigai, alumni, eidetus, play-eidetus) ran. Each passed
 `tsc -b`, `npm run build` and `npm run lint` and deploys through
-GitHub Actions. The original reasons for choosing each tool are not
+GitHub Actions. `./scripts/web.sh projects` shows which profile each
+project is managed under now. The original reasons for choosing each tool are not
 recorded here: Unknown.
 
 - **Vite 8 and `@vitejs/plugin-react` 6.**
@@ -476,6 +591,7 @@ repeated here.
   Operational facts for the Worker, D1 and Access setup are in
   `cloudflare_runbook.md`.
 - **Route parity check:** none.
+- **Packs:** nine, the themed profile's ten without `header` (see Packs).
 
 ## vite-react-themed: baseline
 
@@ -489,9 +605,13 @@ The `vite-react` baseline plus the shared SCSS library of the base site
   `src/styles/base/_app-root.scss`, `_base.scss`, `_grid.scss`. Each was
   copied from the base site's file, except `_app-root.scss`, which exists
   only in React sites and was copied from `pat.wil.pet`.
+- **Packs:** ten (see Packs): the `theme`, `scroll`, `section`, `layout`,
+  `footer` and `header` components and hooks, and the `footer`,
+  `buttons`, `header` and `sections` style partials.
 - **Not in the profile:** `src/styles/utilities/_variables.scss`,
-  `src/styles/main.scss`, the `components/` partials and the site's
-  `docs/style_profile_<site>.md`. They are the site's own customization.
+  `src/styles/main.scss`, the `components/` partials that are not packs
+  and the site's `docs/style_profile_<site>.md`. They are the site's own
+  customization, as are the seeded files of each pack.
 - **Hand-authored, merged `package.json` fields, deploy, route parity
   check:** as in `vite-react`.
 
@@ -523,6 +643,10 @@ is omitted below (dry run); add it to actually write anything.
 | Preflight of every project | `./scripts/web.sh preflight --skip-baseline` |
 | Verify one project | `./scripts/web.sh verify PROJECT` |
 | Copy the master config to try a profile change | `./scripts/web.sh scratch /tmp/master`, then `./scripts/web.sh preflight --master-config /tmp/master` |
+| Re-sync a project and enforce one pack | `./scripts/update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site --pack scroll` |
+| List shared-library candidates | `./scripts/shared_apply.sh --list` |
+| Dry run of one candidate | `./scripts/shared_apply.sh footer-styles` |
+| Apply it | `./scripts/shared_apply.sh footer-styles --apply` |
 
 See "Usage" below for what each command actually does; see
 "Master/child relationship" for why `--profile` isn't optional and
@@ -812,6 +936,8 @@ should resolve relative to the script's own location, not the caller's
 cwd).
 
 `web.sh` saves each project's full output to `logs/web/PROJECT.COMMAND.txt`.
+The shared-library scripts write under `logs/shared/`, `logs/shared/shell/`
+and `logs/shared/astro/`.
 
 `logs/` is created automatically on first run and is gitignored as a
 single directory entry (see `.gitignore` below) rather than as a set
@@ -938,3 +1064,11 @@ from, not generated output, and stays tracked.
   in `lib/common.sh`; a profile without them behaves as before, which
   is why `astro-static` needed no change beyond its `always_copy`
   list.
+- **Packs are manifest data, not code per profile.** A profile's `packs`
+  field and the `--pack` flag decide what a run enforces; sites differ
+  through seeded config modules and nullable style tokens, never through
+  a second copy of the file.
+- **`shared_apply.sh` is a registry with one gate per candidate.** A
+  candidate refuses unless every site in scope passes its gate and every
+  target file is committed and unmodified, so a partial apply cannot
+  start. It writes files and commits nothing.
