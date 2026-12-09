@@ -121,6 +121,14 @@
       "seed": [
         "src/styles/components/_sections-tokens.scss"
       ]
+    },
+    "page-layout": {
+      "files": [
+        "src/components/Layout.tsx"
+      ],
+      "seed": [
+        "src/utils/layout.config.ts"
+      ]
     }
   },
   "required_lines": {
