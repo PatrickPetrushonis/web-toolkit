@@ -1086,7 +1086,11 @@ from, not generated output, and stays tracked.
   `deploy_branch`, `required_lines` and the role keys above are read by shared functions
   in `lib/common.sh`; a profile without them behaves as before, which
   is why `astro-static` needed no change beyond its `always_copy`
-  list.
+  list. The pinned server setting check is the one exception: it is
+  the same for every profile, so it is code in `update.sh`. A
+  `port`, `strictPort` or `open` key in a site's `vite.config.ts` or
+  `astro.config.mjs` counts as drift, because every site uses its
+  tool's default ports and opens no browser.
 - **Packs are manifest data, not code per profile.** A profile's `packs`
   field and the `--pack` flag decide what a run enforces; sites differ
   through seeded config modules and nullable style tokens, never through
