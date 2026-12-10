@@ -59,6 +59,37 @@ acquire_target_lock "$TARGET_DIR"
 IN_SYNC=0
 DRIFTED=0
 
+# Dev and preview server settings a site leaves to its tool. Every site uses
+# the tool's default ports (Vite 5173 and 4173, Astro 4321) and opens no
+# browser, so a pinned value is drift. Each file below that the target has is
+# searched for the keys at the start of a line or after a brace or comma. Sets PINNED_SERVER_COUNT (files
+# that pin a setting) and PINNED_SERVER_CLEAN_COUNT (files that do not).
+# Read-only; unaffected by DRY_RUN.
+PINNED_SERVER_FILES=(vite.config.ts astro.config.mjs)
+PINNED_SERVER_PATTERN='(^|[{,])[[:space:]]*(port|strictPort|open)[[:space:]]*:'
+
+check_pinned_server_settings() {
+    local target_dir="$1" file hits grep_rc
+    PINNED_SERVER_COUNT=0
+    PINNED_SERVER_CLEAN_COUNT=0
+    for file in "${PINNED_SERVER_FILES[@]}"; do
+        [[ -f "$target_dir/$file" ]] || continue
+        grep_rc=0
+        hits="$(grep -nE -- "$PINNED_SERVER_PATTERN" "$target_dir/$file")" || grep_rc=$?
+        if (( grep_rc == 0 )); then
+            log_warn "$file pins a server setting; remove it so the tool's default applies: $(echo "$hits" | tr '\n' ' ')"
+            PINNED_SERVER_COUNT=$((PINNED_SERVER_COUNT+1))
+        elif (( grep_rc == 1 )); then
+            log_info "no pinned server setting in $file"
+            PINNED_SERVER_CLEAN_COUNT=$((PINNED_SERVER_CLEAN_COUNT+1))
+        else
+            log_error "cannot search $target_dir/$file for pinned server settings (grep exit ${grep_rc})"
+            exit 1
+        fi
+    done
+    return 0
+}
+
 check_deploy_branch "$PROFILE_DIR" "$TARGET_DIR"
 DRIFTED=$((DRIFTED + DEPLOY_BRANCH_MISMATCH))
 if (( DEPLOY_BRANCH_MISMATCH && ! DRY_RUN )); then
@@ -94,6 +125,9 @@ IN_SYNC=$((IN_SYNC + MARKER_PRESENT_COUNT))
 check_required_files "$PROFILE_DIR" "$TARGET_DIR"
 DRIFTED=$((DRIFTED + REQUIRED_MISSING_COUNT))
 check_review_patterns "$PROFILE_DIR" "$TARGET_DIR"
+check_pinned_server_settings "$TARGET_DIR"
+DRIFTED=$((DRIFTED + PINNED_SERVER_COUNT))
+IN_SYNC=$((IN_SYNC + PINNED_SERVER_CLEAN_COUNT))
 
 # Route parity check: static <Route path="..."> entries in App.tsx
 # (excluding dynamic segments and the catch-all) versus the routes
