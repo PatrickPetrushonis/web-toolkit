@@ -105,6 +105,18 @@
       "seed": [
         "src/styles/components/_sections-tokens.scss"
       ]
+    },
+    "header-bar-styles": {
+      "files": [
+        "src/styles/components/_header-bar.scss"
+      ],
+      "seed": []
+    },
+    "theme-toggle-styles": {
+      "files": [
+        "src/styles/components/_theme-toggle.scss"
+      ],
+      "seed": []
     }
   },
   "required_lines": {
