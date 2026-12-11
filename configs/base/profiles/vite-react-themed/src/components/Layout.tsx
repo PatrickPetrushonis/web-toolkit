@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import { useElementHeight } from '../hooks/useElementHeight';
 import { SITE_NAME } from '../utils/layout.config';
@@ -14,6 +15,23 @@ interface LayoutProps {
 
 export function Layout({ pagename, children }: LayoutProps) {
   const [footerRef, footerHeight] = useElementHeight<HTMLDivElement>();
+  const { pathname, hash } = useLocation();
+  const previousPath = useRef<string | null>(null);
+
+  // A new page opens at its top. When the address names an element (/#id), the page scrolls to it
+  // after a short delay, so the element exists. The first render without a hash keeps the
+  // browser's position.
+  useEffect(() => {
+    const changed = previousPath.current !== null && previousPath.current !== pathname;
+    previousPath.current = pathname;
+    if (hash) {
+      const timer = window.setTimeout(() => {
+        document.getElementById(hash.slice(1))?.scrollIntoView();
+      }, 100);
+      return () => window.clearTimeout(timer);
+    }
+    if (changed) window.scrollTo(0, 0);
+  }, [pathname, hash]);
 
   useEffect(() => {
     document.title = `${SITE_NAME} - ${pagename}`;

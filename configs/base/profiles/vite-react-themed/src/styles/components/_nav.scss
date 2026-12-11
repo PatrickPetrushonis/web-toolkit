@@ -3,13 +3,13 @@
 @use 'nav-tokens' as tokens;
 
 // Header menu (Nav.tsx), inside .header-controls (_header.scss): a list that opens from the
-// hamburger below $small-screen and a row from it up. Needs $nav-toggle-size and $z-nav-toggle
-// in _variables.scss.
+// hamburger below $nav-screen and a row from it up. Needs $nav-toggle-size, $nav-screen and
+// $z-nav-toggle in _variables.scss.
 // State-toggled: .is-open on .nav__menu (set by Nav.tsx from the menu checkbox).
 .nav__container {
   float: right;
 
-  @include breakpoint($small-screen) {
+  @include breakpoint($nav-screen) {
     margin-right: $space-md;
   }
 }
@@ -52,7 +52,7 @@
     }
   }
 
-  @include breakpoint($small-screen) {
+  @include breakpoint($nav-screen) {
     display: none;
   }
 }
@@ -104,7 +104,7 @@
     }
   }
 
-  @include breakpoint($small-screen) {
+  @include breakpoint($nav-screen) {
     display: inline-block;
   }
 }
@@ -129,9 +129,9 @@
   }
 }
 
-// Script-toggled: .header-container--slim (Header.tsx) drops the margin from $small-screen up.
+// Script-toggled: .header-container--slim (Header.tsx) drops the margin from $nav-screen up.
 .header-container--slim .nav__link {
-  @include breakpoint($small-screen) {
+  @include breakpoint($nav-screen) {
     margin: 0;
   }
 }
