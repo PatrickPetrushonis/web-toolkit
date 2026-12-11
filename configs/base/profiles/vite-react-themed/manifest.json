@@ -116,6 +116,14 @@
         "src/styles/components/_header-tokens.scss"
       ]
     },
+    "nav-styles": {
+      "files": [
+        "src/styles/components/_nav.scss"
+      ],
+      "seed": [
+        "src/styles/components/_nav-tokens.scss"
+      ]
+    },
     "sections-styles": {
       "files": [
         "src/styles/components/_sections.scss"
