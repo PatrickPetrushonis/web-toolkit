@@ -242,7 +242,7 @@ def section_rows(lines: list[str], heading: str) -> list[tuple[str, str]]:
             inside = stripped == heading
             continue
         if inside and stripped.startswith('|'):
-            cells = [c.strip() for c in stripped.strip('|').split('|')]
+            cells = [c.replace('\\|', '|').strip() for c in re.split(r'(?<!\\)\|', stripped.strip('|'))]
             if cells[0].startswith('`') and cells[0].endswith('`'):
                 out.append((cells[0].strip('`'), cells[1] if len(cells) > 1 else ''))
     return out
