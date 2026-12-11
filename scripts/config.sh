@@ -50,6 +50,7 @@ declare -A PROJECT_PACKS=(
     [eidetus]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout"
     [petlia]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout"
     [nine-lives-ikigai]="theme"
+    [pat.wil.pet]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout"
     [health-protocol]="theme section layout footer scroll footer-styles buttons-styles"
 )
 
