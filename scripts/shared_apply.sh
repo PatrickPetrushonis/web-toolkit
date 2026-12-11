@@ -47,6 +47,8 @@
 #                     site's logo text; each site is listed in PROJECT_PACKS.
 #                     Gate: the site lists the theme and scroll packs, and its
 #                     Header.tsx equals the pack's copy apart from the logo text.
+#                     The pack also holds Nav.tsx and the seed nav.config.ts; the
+#                     candidate gates Header.tsx and header.config.ts only.
 #   page-layout       eidetus and petlia take the page-layout pack: the shared
 #                     Layout.tsx, which imports SITE_NAME from a site-owned
 #                     utils/layout.config.ts written here from each site's name

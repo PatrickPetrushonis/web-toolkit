@@ -414,10 +414,11 @@ profile defines its packs in the `packs` field of its `manifest.json`:
 | `section` | `src/components/PageSection.tsx` | none | themed, cloudflare |
 | `layout` | `src/hooks/useElementHeight.ts` | none | themed, cloudflare |
 | `footer` | `src/components/Footer.tsx` | `src/utils/footer.config.ts` | themed, cloudflare |
-| `header` | `src/components/Header.tsx` | `src/utils/header.config.ts` | themed only |
+| `header` | `src/components/Header.tsx`, `src/components/Nav.tsx` | `src/utils/header.config.ts`, `src/utils/nav.config.ts` | themed only |
 | `footer-styles` | `src/styles/components/_footer.scss` | `_footer-tokens.scss` | themed, cloudflare |
 | `buttons-styles` | `src/styles/components/_buttons.scss` | `_buttons-tokens.scss` | themed, cloudflare |
 | `header-styles` | `src/styles/components/_header.scss` | `_header-tokens.scss` | themed, cloudflare |
+| `nav-styles` | `src/styles/components/_nav.scss` | `_nav-tokens.scss` | themed only |
 | `sections-styles` | `src/styles/components/_sections.scss` | `_sections-tokens.scss` | themed, cloudflare |
 | `page-layout` | `src/components/Layout.tsx` | `src/utils/layout.config.ts` | themed only |
 
@@ -438,7 +439,9 @@ How a pack lets sites differ without a second copy:
   the cascade.
 - **Requirements.** The `header` pack needs the `theme` and `scroll`
   packs; its candidate fails the gate for a project that does not list
-  them.
+  them. The `nav-styles` pack styles the menu of the `header` pack's
+  `Nav.tsx`; a project lists it only when `nav.config.ts` names menu
+  entries.
 - **Adoption never changes a page.** A candidate moves a project onto a
   pack only when the project's file equals the pack's copy apart from the
   values the seed holds, and, for style packs, when the project's compiled
@@ -614,7 +617,8 @@ repeated here.
   Operational facts for the Worker, D1 and Access setup are in
   `cloudflare_runbook.md`.
 - **Route parity check:** none.
-- **Packs:** nine, the themed profile's ten without `header` (see Packs).
+- **Packs:** nine, the themed profile's twelve without `header`, `nav-styles` and
+  `page-layout` (see Packs).
 
 ## vite-react-themed: baseline
 
@@ -628,9 +632,9 @@ The `vite-react` baseline plus the shared SCSS library of the base site
   `src/styles/base/_app-root.scss`, `_base.scss`, `_grid.scss`. Each was
   copied from the base site's file, except `_app-root.scss`, which exists
   only in React sites and was copied from `pat.wil.pet`.
-- **Packs:** ten (see Packs): the `theme`, `scroll`, `section`, `layout`,
-  `footer` and `header` components and hooks, and the `footer`,
-  `buttons`, `header` and `sections` style partials.
+- **Packs:** twelve (see Packs): the `theme`, `scroll`, `section`, `layout`,
+  `footer`, `header` and `page-layout` components and hooks, and the
+  `footer`, `buttons`, `header`, `nav` and `sections` style partials.
 - **Not in the profile:** `src/styles/utilities/_variables.scss`,
   `src/styles/main.scss`, the `components/` partials that are not packs
   and the site's `docs/style_profile_<site>.md`. They are the site's own
