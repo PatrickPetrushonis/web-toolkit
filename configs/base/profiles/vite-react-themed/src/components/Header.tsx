@@ -5,11 +5,13 @@ import { useScrolledPast } from '../hooks/useScrolledPast';
 import { HEADER_LOGO_TEXT } from '../utils/header.config';
 import { scrollToTop } from '../utils/scrollToTop';
 import { THEME_TOGGLE } from '../utils/theme';
+import { Nav } from './Nav';
 import { ThemeToggle } from './ThemeToggle';
 
 // Fixed brand bar. .header-container--slim is set past 100px of scroll.
 // The logo scrolls to the top on the home page and links home elsewhere.
 // ThemeToggle renders only when THEME_TOGGLE is on (utils/theme.ts).
+// Nav renders the menu listed in HEADER_NAV (utils/nav.config.ts), and nothing for an empty list.
 export function Header() {
   const slim = useScrolledPast(100);
   const isHomePage = useLocation().pathname === '/';
@@ -36,6 +38,8 @@ export function Header() {
             </Link>
           )}
         </div>
+
+        <Nav />
 
         {THEME_TOGGLE && <ThemeToggle />}
       </div>

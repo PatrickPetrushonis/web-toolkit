@@ -84,10 +84,12 @@
     },
     "header": {
       "files": [
-        "src/components/Header.tsx"
+        "src/components/Header.tsx",
+        "src/components/Nav.tsx"
       ],
       "seed": [
-        "src/utils/header.config.ts"
+        "src/utils/header.config.ts",
+        "src/utils/nav.config.ts"
       ]
     },
     "footer-styles": {
