@@ -2,8 +2,9 @@
 @use '../utilities' as *;
 @use 'nav-tokens' as tokens;
 
-// Header menu (Nav.tsx), inside .header-controls (_header.scss): a list that opens from the hamburger
-// below $small-screen and a row from it up. Needs $nav-toggle-size and $z-nav-toggle in _variables.scss.
+// Header menu (Nav.tsx), inside .header-controls (_header.scss): a list that opens from the
+// hamburger below $small-screen and a row from it up. Needs $nav-toggle-size and $z-nav-toggle
+// in _variables.scss.
 // State-toggled: .is-open on .nav__menu (set by Nav.tsx from the menu checkbox).
 .nav__container {
   float: right;
@@ -108,8 +109,8 @@
   }
 }
 
-// An entry that is not a button, in the box of the header's .button: a 16px line, $space-sm padding and a
-// 2px border. The hover rule wins over the page's link hover by specificity.
+// An entry that is not a button, in the box of the header's .button: a 16px line, $space-sm
+// padding and a 2px border. The hover rule wins over the page's link hover by specificity.
 .nav__link {
   border: 2px solid transparent;
   color: inherit;
@@ -128,6 +129,7 @@
   }
 }
 
+// Script-toggled: .header-container--slim (Header.tsx) drops the margin from $small-screen up.
 .header-container--slim .nav__link {
   @include breakpoint($small-screen) {
     margin: 0;
