@@ -36,7 +36,9 @@
   right: $space-sm;
   bottom: $return-top-offset;
   background-color: tokens.$return-top-background-color;
+  border: tokens.$return-top-border;
   border-radius: 50%;
+  box-sizing: border-box;
   color: tokens.$return-top-color;
   height: 44px;
   line-height: 44px;
