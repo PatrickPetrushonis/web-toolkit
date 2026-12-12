@@ -10,7 +10,7 @@
   float: right;
 
   @include breakpoint($nav-screen) {
-    margin-right: $space-md;
+    margin-right: tokens.$container-margin-right;
   }
 }
 
@@ -85,12 +85,14 @@
   display: none;
   letter-spacing: tokens.$menu-letter-spacing;
   margin: 0;
+  padding: tokens.$menu-padding;
   text-transform: tokens.$menu-text-transform;
 
   li {
     display: inline-block;
     font-weight: 600;
-    margin-left: $space-sm;
+    margin-left: tokens.$menu-item-margin-left;
+    padding: tokens.$menu-item-padding;
     vertical-align: top;
   }
 
