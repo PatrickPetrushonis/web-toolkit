@@ -46,7 +46,7 @@ declare -A PROJECT_PROFILE=(
 # profile's manifest.json): one space-separated string of pack names per
 # project. A project that is absent here takes no pack.
 declare -A PROJECT_PACKS=(
-    [alumni]="theme"
+    [alumni]="theme scroll"
     [eidetus]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout"
     [petlia]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout"
     [play-eidetus]="theme layout footer scroll header footer-styles buttons-styles header-styles nav-styles page-layout"
