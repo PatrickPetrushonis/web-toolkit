@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Inventories a legacy gulp+nunjucks project into a structured JSON file
 # intended as LLM conversion input, and scaffolds a new project skeleton
-# via init.sh under whichever profile is specified. With --apply it also
-# runs inventory.sh --dump on the source, so the files a port is written
+# via site_init.sh under whichever profile is specified. With --apply it also
+# runs legacy_inventory.sh --dump on the source, so the files a port is written
 # from are captured in one run. Does NOT attempt to auto-convert template
 # content - see README.md for why.
 set -euo pipefail
@@ -11,22 +11,22 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'EOF'
-Usage: convert.sh --source <dir> --target <dir> --master-config <dir> --profile <name> [--pack <name>]... [--apply]
+Usage: site_convert.sh --source <dir> --target <dir> --master-config <dir> --profile <name> [--pack <name>]... [--apply]
 
   --source <dir>         Root of the legacy gulp+nunjucks project.
   --target <dir>         Where to scaffold the new project (must not
-                          already exist - passed through to init.sh).
+                          already exist - passed through to site_init.sh).
   --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/), passed through to
-                          init.sh. Exactly one - there is a single
+                          site_init.sh. Exactly one - there is a single
                           source of truth, not a stack.
-  --profile <name>        Which profile init.sh should apply to the
+  --profile <name>        Which profile site_init.sh should apply to the
                           scaffolded target. Exactly one.
   --pack <name>          A pack the profile defines in manifest.json
-                          ("packs"), passed through to init.sh. Repeatable.
+                          ("packs"), passed through to site_init.sh. Repeatable.
   --apply                Actually write the inventory file, dump the
-                          source files (inventory.sh --dump) and scaffold
-                          the target project. Without it, convert.sh
+                          source files (legacy_inventory.sh --dump) and scaffold
+                          the target project. Without it, site_convert.sh
                           only reports what it would inventory.
 EOF
 }
@@ -59,9 +59,9 @@ done
 resolve_profile_dir
 
 init_log_file "$(target_name "$TARGET_DIR").convert.log"
-# Locks on SOURCE_DIR, not TARGET_DIR: init.sh is invoked as a separate
+# Locks on SOURCE_DIR, not TARGET_DIR: site_init.sh is invoked as a separate
 # process at the end of this script and takes its own lock on
-# TARGET_DIR. Locking the same target here first would make init.sh's
+# TARGET_DIR. Locking the same target here first would make site_init.sh's
 # own lock attempt fail every time, since this process would still be
 # holding it. Locking SOURCE_DIR instead still prevents two concurrent
 # conversions of the same legacy project from racing on template scans.
@@ -145,11 +145,11 @@ else
     echo "$inventory_json" | jq . > "$INVENTORY_FILE"
     log_info "wrote inventory ($TEMPLATE_COUNT templates) to: $INVENTORY_FILE"
     SOURCE_DUMP_LOG="${SCRIPT_DIR}/../logs/$(basename -- "$(cd "$SOURCE_DIR" && pwd)").inventory.log"
-    log_info "dumping source files via inventory.sh --dump"
-    if "${SCRIPT_DIR}/inventory.sh" --target "$SOURCE_DIR" --dump > /dev/null; then
+    log_info "dumping source files via legacy_inventory.sh --dump"
+    if "${SCRIPT_DIR}/legacy_inventory.sh" --target "$SOURCE_DIR" --dump > /dev/null; then
         SOURCE_DUMP_LOG="$(cd "$(dirname "$SOURCE_DUMP_LOG")" && pwd)/$(basename "$SOURCE_DUMP_LOG")"
     else
-        log_warn "inventory.sh --dump failed; run it by hand: inventory.sh --target $SOURCE_DIR --dump"
+        log_warn "legacy_inventory.sh --dump failed; run it by hand: legacy_inventory.sh --target $SOURCE_DIR --dump"
         SOURCE_DUMP_LOG="(failed)"
     fi
 fi
@@ -167,7 +167,7 @@ echo "template content still needs to be ported by hand or fed to an LLM"
 echo "conversion pass per-page using this inventory. See README.md."
 
 if (( ! DRY_RUN )); then
-    log_info "scaffolding target project via init.sh (profile: $PROFILE)"
+    log_info "scaffolding target project via site_init.sh (profile: $PROFILE)"
     build_pack_args
-    "${SCRIPT_DIR}/init.sh" --target "$TARGET_DIR" --master-config "$MASTER_CONFIG" --profile "$PROFILE" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}" --apply
+    "${SCRIPT_DIR}/site_init.sh" --target "$TARGET_DIR" --master-config "$MASTER_CONFIG" --profile "$PROFILE" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}" --apply
 fi

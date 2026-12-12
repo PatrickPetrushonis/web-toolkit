@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'EOF'
-Usage: update.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
+Usage: site_update.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
 
   --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/). Exactly one - there

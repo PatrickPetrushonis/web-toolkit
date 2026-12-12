@@ -75,19 +75,28 @@ web/
 │               │   public/app/img/   (pack files and seeds, see Packs)
 │               └── .github/workflows/deploy-cloudflare.yml
 └── scripts/
-    ├── init.sh
-    ├── update.sh
-    ├── convert.sh
-    ├── verify.sh
-    ├── preflight.sh
-    ├── inventory.sh
-    ├── web.sh
-    ├── config.sh
+    ├── site.sh
+    ├── site_init.sh
+    ├── site_update.sh
+    ├── site_convert.sh
+    ├── site_verify.sh
+    ├── site_preflight.sh
+    ├── site_migrate.sh
+    ├── site_serve.sh
+    ├── legacy_inventory.sh
+    ├── layout_review.sh
+    ├── layout_audit.py
+    ├── color_audit.sh
+    ├── color_audit.py
     ├── shared_apply.sh
     ├── shared_audit.sh
+    ├── shared_audit_files.py
     ├── shell_audit.sh
+    ├── shell_audit_report.py
     ├── astro_inventory.sh
+    ├── astro_inventory_report.py
     ├── astro_css_check.sh
+    ├── config.sh
     └── lib/
         └── common.sh
 ```
@@ -138,7 +147,7 @@ source of truth" too rigid to fit a project like this; letting each
 project pick its own arbitrary config per-file is what reintroduces the
 drift this toolkit exists to prevent. A profile is the resolution:
 exactly one enforced baseline per category, chosen once per project, at
-`init.sh` time, never layered or overridden afterward.
+`site_init.sh` time, never layered or overridden afterward.
 
 - For anything a profile declares (a script, a dependency and its
   version, `tsconfig.json`, `.oxlintrc.json`, `.nvmrc`), every child
@@ -146,7 +155,7 @@ exactly one enforced baseline per category, chosen once per project, at
   package that other children under the same profile will also need,
   it gets added to that profile directly, not pinned per-child, not
   layered on top via a second config. The profile is edited, and every
-  child under it is re-synced via `update.sh`.
+  child under it is re-synced via `site_update.sh`.
 - A child may still declare `dependencies`/`devDependencies`/`scripts`
   entries its profile doesn't mention at all; those are genuinely
   project-specific (an MDX plugin for a blog, a payments SDK for a
@@ -196,21 +205,21 @@ exactly one enforced baseline per category, chosen once per project, at
   the pattern (`vite-react` warns on `outDir` in `vite.config.ts`,
   because the workflow uploads `./dist`); a warning, not drift.
   `deploy_branch`: the branch the profile's workflow triggers on
-  (`main`); `update.sh` compares it with the target's default branch
+  (`main`); `site_update.sh` compares it with the target's default branch
   (`origin/HEAD`, else the checked-out branch), counts a mismatch as
   drift, and refuses `--apply` until it is fixed, since the workflow
   would never trigger. `required_lines`: a map from a project file to
   lines the file must contain (every profile requires at least `.env`,
   `.env.*` and `!.env.example` in `.gitignore`; a profile may require
-  more); `update.sh` and `init.sh`
+  more); `site_update.sh` and `site_init.sh`
   append each missing line after the file's existing content, keep
   every other line, and count a file with a missing line as drift. `packs`: a map from a
   pack name to the pack's `files` and `seed` lists, enforced only for the
   packs a run names (see "Packs" below).
 - `manifest.json` also declares `scaffold_command` (the actual
-  `npm create ...` invocation `init.sh` runs, since a Vite scaffold and
+  `npm create ...` invocation `site_init.sh` runs, since a Vite scaffold and
   an Astro scaffold are different tools entirely) and
-  `route_parity_check` (which named check, if any, `update.sh` should
+  `route_parity_check` (which named check, if any, `site_update.sh` should
   run for this profile, see "The scripts" below).
 
 ### Tool roles
@@ -310,7 +319,7 @@ profile's `tool-roles.json` and applies these for every role before
 `merge_package_json` ever reads the target's `package.json`, so in an
 applied run a package removed here is never also logged as
 "child-only, preserved". It runs automatically as the first step of
-`apply_master_config`, so both `init.sh` and `update.sh` enforce it,
+`apply_master_config`, so both `site_init.sh` and `site_update.sh` enforce it,
 for whichever profile was resolved. An invalid `tool-roles.json` is logged as a warning
 and its role checks are skipped; an invalid regex in it is logged and
 skipped on its own. Neither stops the run, unlike an invalid
@@ -333,25 +342,27 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 
 | Script | Starting point | What it does |
 |---|---|---|
-| `init.sh` | Nothing, or a directory with no `package.json` | Scaffolds a new project via the chosen profile's `scaffold_command`, brings it into parity with that profile |
-| `update.sh` | An existing project | Re-enforces parity with the chosen profile, runs that profile's route parity check if `manifest.json` declares one |
-| `convert.sh` | A legacy gulp+nunjucks project | Inventories the legacy project for LLM-assisted conversion, then scaffolds via `init.sh` under the chosen profile |
-| `verify.sh` | An existing project; dependencies are installed first when `node_modules` is missing | Runs the target's `type-check` script (else `tsc -b`), `npm run build` and `npm run lint` in the target and reports PASS or FAIL for each, with source context for type errors; the completion check after `init.sh` or `update.sh` |
-| `inventory.sh` | A legacy gulp+nunjucks site | Read-only report of the site's git state, `package.json`, files, gulp tasks, templates, data and assets; with `--dump` it also writes the source files a port is written from |
-| `web.sh` | One or all of the projects named in `scripts/config.sh` | Runs `update.sh`, `preflight.sh` and `verify.sh` over them and prints one summary line per project; see below |
-| `preflight.sh` | An existing project, before changing it | Applies `update.sh` to a temporary copy, verifies the copy before and after, and lists the files that would change; the real project is never written |
+| `site_init.sh` | Nothing, or a directory with no `package.json` | Scaffolds a new project via the chosen profile's `scaffold_command`, brings it into parity with that profile |
+| `site_update.sh` | An existing project | Re-enforces parity with the chosen profile, runs that profile's route parity check if `manifest.json` declares one |
+| `site_convert.sh` | A legacy gulp+nunjucks project | Inventories the legacy project for LLM-assisted conversion, then scaffolds via `site_init.sh` under the chosen profile |
+| `site_verify.sh` | An existing project; dependencies are installed first when `node_modules` is missing | Runs the target's `type-check` script (else `tsc -b`), `npm run build` and `npm run lint` in the target and reports PASS or FAIL for each, with source context for type errors; the completion check after `site_init.sh` or `site_update.sh` |
+| `legacy_inventory.sh` | A legacy gulp+nunjucks site | Read-only report of the site's git state, `package.json`, files, gulp tasks, templates, data and assets; with `--dump` it also writes the source files a port is written from |
+| `site.sh` | One or all of the projects named in `scripts/config.sh` | Runs `site_update.sh`, `site_preflight.sh` and `site_verify.sh` over them and prints one summary line per project; see below |
+| `site_serve.sh` | One or all of the projects named in `scripts/config.sh` | Starts `npm run dev` in each project with uncommitted, untracked or unpushed changes, or no upstream branch; `--list` prints which qualify and why and starts nothing; Ctrl-C stops every server it started; each server's output goes to `logs/dev/PROJECT.dev.log` |
+| `site_preflight.sh` | An existing project, before changing it | Applies `site_update.sh` to a temporary copy, verifies the copy before and after, and lists the files that would change; the real project is never written |
 | `shared_apply.sh` | Existing projects | Applies one registered shared-library candidate to the toolkit and its sites: a change that makes a file identical in every site that carries it while each site keeps its own values. Refuses to write unless the candidate's gate passes for every site in scope and every target file is committed and unmodified |
 | `shared_audit.sh` | Every project in `scripts/config.sh` | Read-only audit, by phase, of what the projects hold in common; reads each project's committed `HEAD` and writes reports under `logs/shared/` |
 | `shell_audit.sh` | Every project | Read-only; groups the sites' shell files by kind and base name and reports how the variants differ; writes under `logs/shared/shell/` |
 | `astro_inventory.sh` | The `astro-static` project | Read-only inventory of the project against the profiles; writes under `logs/shared/astro/` |
 | `astro_css_check.sh` | The `astro-static` project | `record` hashes the CSS the project builds; `compare` checks a later build against that record |
 
-`init.sh`, `update.sh` and `convert.sh` require both `--master-config`
+`site_init.sh`, `site_update.sh` and `site_convert.sh` require both `--master-config`
 (the profiles root) and `--profile` (which one), and default to a
 **dry run**: they report what they'd do and write nothing until you
-pass `--apply`. `preflight.sh` takes the same three flags as `update.sh` and has no dry run because it never writes to the project, only to temporary copies. `inventory.sh` takes `--target` (and optionally `--dump`), needs no profile and never writes to the target. `verify.sh` takes `--target` (and optionally `--install` and `--context`) and has no dry run: its steps only read the project and
+pass `--apply`. `site_preflight.sh` takes the same three flags as `site_update.sh` and has no dry run because it never writes to the project, only to temporary copies. `legacy_inventory.sh` takes `--target` (and optionally `--dump`), needs no profile and never writes to the target. `site_verify.sh` takes `--target` (and optionally `--install` and `--context`) and has no dry run: its steps only read the project and
 write build output (`dist/`, `node_modules/.tmp`) inside the target.
-All six write a log to `logs/<target-basename>.<script>.log`,
+All six write a log to `logs/<target-basename>.<command>.log` (`<command>` is the script name without its
+`site_` or `legacy_` prefix),
 resolved relative to the script's own location (`scripts/../logs`,
 i.e. `web/logs/`) rather than `/tmp` (see Logging below).
 
@@ -360,21 +371,21 @@ trigger). They stop at local,
 reviewable file changes; publishing is a separate, manual step; see
 "Build and publish" below.
 
-`web.sh` runs `update.sh`, `preflight.sh` and `verify.sh` over one
+`site.sh` runs `site_update.sh`, `site_preflight.sh` and `site_verify.sh` over one
 project or all of them. It reads `scripts/config.sh` for the projects,
 the one profile each is managed under, and the paths it uses, so it
 needs neither `--master-config` nor `--profile`. Its commands are
-`projects`, `status`, `drift` (an `update.sh` dry run), `preflight`,
+`projects`, `status`, `drift` (an `site_update.sh` dry run), `preflight`,
 `verify`, `update` and `scratch` (a copy of the master config to
 try a profile change on); each prints one summary line per project
-and saves the full output under `logs/web/`. `web.sh help` lists
+and saves the full output under `logs/site/`. `site.sh help` lists
 them.
 
-`update.sh`'s route parity check (comparing `App.tsx`'s routes against
+`site_update.sh`'s route parity check (comparing `App.tsx`'s routes against
 `vite.config.ts`'s SPA-routing `routes` array) is only meaningful for a
 profile that actually has client-side routing in the first place.
 Rather than guess this from whether `App.tsx` happens to exist,
-`update.sh` reads the resolved profile's `manifest.json`
+`site_update.sh` reads the resolved profile's `manifest.json`
 `route_parity_check` field: `"vite-react-spa"` runs the check, anything else skips it with an
 explicit log line stating why, not a silent file-not-found fallback.
 All four profiles declare `"none"`: none of their
@@ -395,13 +406,13 @@ profile defines its packs in the `packs` field of its `manifest.json`:
 }
 ```
 
-- `files` are overwritten on every `update.sh --apply`, like `always_copy`.
+- `files` are overwritten on every `site_update.sh --apply`, like `always_copy`.
 - `seed` files are copied only when absent. After the first copy the site
   owns them: a config module with the site's values, a style tokens file,
   an image.
-- A run enforces only the packs it names: `update.sh --pack NAME`
-  (repeatable), also accepted by `init.sh`, `preflight.sh` and
-  `convert.sh`. `PROJECT_PACKS` in `scripts/config.sh` lists each
+- A run enforces only the packs it names: `site_update.sh --pack NAME`
+  (repeatable), also accepted by `site_init.sh`, `site_preflight.sh` and
+  `site_convert.sh`. `PROJECT_PACKS` in `scripts/config.sh` lists each
   project's packs and `project_pack_args` turns that list into `--pack`
   arguments; a project absent from `PROJECT_PACKS` takes no pack.
   `PROJECT_PACKS` is the record of which project adopts which pack.
@@ -459,8 +470,8 @@ it commits and pushes nothing.
 ./scripts/shared_apply.sh --list
 ./scripts/shared_apply.sh footer-styles
 ./scripts/shared_apply.sh footer-styles --apply
-./scripts/web.sh drift
-./scripts/web.sh verify
+./scripts/site.sh drift
+./scripts/site.sh verify
 ```
 
 `--list` names every registered candidate. A candidate name alone is a
@@ -469,8 +480,8 @@ scope and writes only the log. `--sass PATH` names the Sass executable
 for a candidate that compiles stylesheets; the default is each site's
 `node_modules/.bin/sass`. `--apply` writes only when the candidate's gate passes for
 every site in scope and every target file is committed and unmodified.
-One candidate runs at a time; after `--apply`, `web.sh drift` and
-`web.sh verify` check every project, and the toolkit and each site are
+One candidate runs at a time; after `--apply`, `site.sh drift` and
+`site.sh verify` check every project, and the toolkit and each site are
 committed separately.
 
 | Script | Reads | Writes |
@@ -488,7 +499,7 @@ and to `/tmp/SITE_PHASE.log`.
 
 ```bash
 ./scripts/site_migrate.sh SITE verify
-./scripts/site_inventory.sh SITE gather
+./scripts/layout_review.sh SITE gather
 ```
 
 | Script | Purpose |
@@ -496,7 +507,7 @@ and to `/tmp/SITE_PHASE.log`.
 | `site_migrate.sh SITE PHASE` | One phase of a migration: `apply`, `deps`, `clean`, `fixaudit`, `audit`, `layout` or `verify`. `verify` runs the stale-reference scan, the style checker, lint, `npm audit` at high and up, the build, the built-CSS scan, the color audit and the layout audit |
 | `color_audit.sh`, `color_audit.py` | Build the original (a commit before the migration) and the current site, and compare the colors each renders. `site_migrate.sh audit` runs them |
 | `layout_audit.py` | Compares type, spacing and layout of the two builds at several widths. `site_migrate.sh layout` runs it with the Python in `LAYOUT_PY` (default `~/.venvs/layout_audit/bin/python`, a virtual environment with `playwright` and its Chromium). It reads `LAYOUT_AUDIT_TOLERANCE` and `LAYOUT_AUDIT_PROBE` |
-| `site_inventory.sh SITE MODE` | `gather` and `verify` print the remaining layout differences with their markup and rules; `grep` and `diff` search the original against the working tree; `accept "REASON"` writes the remaining differences into the site profile's `## 0.18 Layout audit exceptions` table and is the only mode that writes |
+| `layout_review.sh SITE MODE` | `gather` and `verify` print the remaining layout differences with their markup and rules; `grep` and `diff` search the original against the working tree; `accept "REASON"` writes the remaining differences into the site profile's `## 0.18 Layout audit exceptions` table and is the only mode that writes |
 
 The audits read the original ref from `original_ref()` in
 `site_migrate.sh` and the original theme from `original_theme()`; a new site
@@ -522,7 +533,7 @@ and `astro-static`'s `astro.config.mjs` plus `src/content.config.ts`
 serial-fiction site's chapter frontmatter and a blog's post
 frontmatter are different shapes). Copying any of these wholesale
 would leak one project's specifics into every other one under the same
-profile. Both `init.sh` and `update.sh` print a warning pointing at
+profile. Both `site_init.sh` and `site_update.sh` print a warning pointing at
 each `hand_authored` file that exists in the profile, for manual
 review instead of touching it; these are the files you edit by hand
 every time, profile policy notwithstanding.
@@ -557,7 +568,7 @@ stale here if repeated.
 The profile is the configuration the five migrated projects (petlia,
 nine-lives-ikigai, alumni, eidetus, play-eidetus) ran. Each passed
 `tsc -b`, `npm run build` and `npm run lint` and deploys through
-GitHub Actions. `./scripts/web.sh projects` shows which profile each
+GitHub Actions. `./scripts/site.sh projects` shows which profile each
 project is managed under now. The original reasons for choosing each tool are not
 recorded here: Unknown.
 
@@ -570,7 +581,7 @@ recorded here: Unknown.
   affected is Unknown: dev-server memory was not measured. Re-evaluate
   if dev-server memory becomes a problem.
 - **Node.** `engines.node` is `^20.19.0 || >=22.12.0`, merged into
-  every child by `update.sh`. `.nvmrc` pins `24`, and the deploy
+  every child by `site_update.sh`. `.nvmrc` pins `24`, and the deploy
   workflow reads it through `node-version-file`.
 - **TypeScript `~7.0.2`** with project references: `tsconfig.json`
   references `tsconfig.app.json` and `tsconfig.node.json`, and `build`
@@ -603,7 +614,7 @@ repeated here.
   `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`,
   `.github/workflows/deploy-cloudflare.yml` and
   `scripts/check_styles.py`.
-- **Hand-authored:** `vite.config.ts`. `update.sh` warns and does not
+- **Hand-authored:** `vite.config.ts`. `site_update.sh` warns and does not
   copy it, and checks that it contains `@vitejs/plugin-react`. It also
   flags any `outDir` setting, because the deploy uploads `./dist`
   through wrangler's `assets.directory` and the two must match
@@ -646,33 +657,33 @@ The `vite-react` baseline plus the shared SCSS library of the base site
 
 ## Quick reference
 
-Every `init.sh`, `update.sh` and `convert.sh` invocation needs
-`--master-config ./configs/base` and one `--profile`; `verify.sh` needs
+Every `site_init.sh`, `site_update.sh` and `site_convert.sh` invocation needs
+`--master-config ./configs/base` and one `--profile`; `site_verify.sh` needs
 only `--target`. Substitute your own `--target`/`--source` paths; `--apply`
 is omitted below (dry run); add it to actually write anything.
 
 | Task | Command |
 |---|---|
-| New `vite-react` project | `./scripts/init.sh --master-config ./configs/base --profile vite-react --target ../my-new-site` |
-| New `astro-static` project | `./scripts/init.sh --master-config ./configs/base --profile astro-static --target ../my-new-site` |
-| New `vite-react-cloudflare` project | `./scripts/init.sh --master-config ./configs/base --profile vite-react-cloudflare --target ../my-new-site` |
-| New `vite-react-themed` project | `./scripts/init.sh --master-config ./configs/base --profile vite-react-themed --target ../my-new-site` |
-| Re-sync existing `vite-react` project | `./scripts/update.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site` |
-| Re-sync existing `astro-static` project | `./scripts/update.sh --master-config ./configs/base --profile astro-static --target ../my-existing-site` |
-| Re-sync existing `vite-react-cloudflare` project | `./scripts/update.sh --master-config ./configs/base --profile vite-react-cloudflare --target ../my-existing-site` |
-| Re-sync existing `vite-react-themed` project | `./scripts/update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site` |
-| Convert legacy site to `vite-react` | `./scripts/convert.sh --source ../old-site --target ../new-site --master-config ./configs/base --profile vite-react` |
-| Convert legacy site to `astro-static` | `./scripts/convert.sh --source ../old-site --target ../new-site --master-config ./configs/base --profile astro-static` |
-| Inventory a legacy site | `./scripts/inventory.sh --target ../old-site` |
-| Same, plus a dump of its source files | `./scripts/inventory.sh --target ../old-site --dump` |
-| Assess a project before changing it | `./scripts/preflight.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site` |
-| Verify a project (type check, build, lint) | `./scripts/verify.sh --target ../my-existing-site` |
-| Same, running `npm install` first | `./scripts/verify.sh --target ../my-existing-site --install` |
-| Drift of every project | `./scripts/web.sh drift` |
-| Preflight of every project | `./scripts/web.sh preflight --skip-baseline` |
-| Verify one project | `./scripts/web.sh verify PROJECT` |
-| Copy the master config to try a profile change | `./scripts/web.sh scratch /tmp/master`, then `./scripts/web.sh preflight --master-config /tmp/master` |
-| Re-sync a project and enforce one pack | `./scripts/update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site --pack scroll` |
+| New `vite-react` project | `./scripts/site_init.sh --master-config ./configs/base --profile vite-react --target ../my-new-site` |
+| New `astro-static` project | `./scripts/site_init.sh --master-config ./configs/base --profile astro-static --target ../my-new-site` |
+| New `vite-react-cloudflare` project | `./scripts/site_init.sh --master-config ./configs/base --profile vite-react-cloudflare --target ../my-new-site` |
+| New `vite-react-themed` project | `./scripts/site_init.sh --master-config ./configs/base --profile vite-react-themed --target ../my-new-site` |
+| Re-sync existing `vite-react` project | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site` |
+| Re-sync existing `astro-static` project | `./scripts/site_update.sh --master-config ./configs/base --profile astro-static --target ../my-existing-site` |
+| Re-sync existing `vite-react-cloudflare` project | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react-cloudflare --target ../my-existing-site` |
+| Re-sync existing `vite-react-themed` project | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site` |
+| Convert legacy site to `vite-react` | `./scripts/site_convert.sh --source ../old-site --target ../new-site --master-config ./configs/base --profile vite-react` |
+| Convert legacy site to `astro-static` | `./scripts/site_convert.sh --source ../old-site --target ../new-site --master-config ./configs/base --profile astro-static` |
+| Inventory a legacy site | `./scripts/legacy_inventory.sh --target ../old-site` |
+| Same, plus a dump of its source files | `./scripts/legacy_inventory.sh --target ../old-site --dump` |
+| Assess a project before changing it | `./scripts/site_preflight.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site` |
+| Verify a project (type check, build, lint) | `./scripts/site_verify.sh --target ../my-existing-site` |
+| Same, running `npm install` first | `./scripts/site_verify.sh --target ../my-existing-site --install` |
+| Drift of every project | `./scripts/site.sh drift` |
+| Preflight of every project | `./scripts/site.sh preflight --skip-baseline` |
+| Verify one project | `./scripts/site.sh verify PROJECT` |
+| Copy the master config to try a profile change | `./scripts/site.sh scratch /tmp/master`, then `./scripts/site.sh preflight --master-config /tmp/master` |
+| Re-sync a project and enforce one pack | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site --pack scroll` |
 | List shared-library candidates | `./scripts/shared_apply.sh --list` |
 | Dry run of one candidate | `./scripts/shared_apply.sh footer-styles` |
 | Apply it | `./scripts/shared_apply.sh footer-styles --apply` |
@@ -686,7 +697,7 @@ can't be stacked.
 ### New project
 
 ```bash
-./scripts/init.sh --master-config ./configs/base --profile vite-react --target ../my-new-site --apply
+./scripts/site_init.sh --master-config ./configs/base --profile vite-react --target ../my-new-site --apply
 ```
 
 Runs the profile's `scaffold_command` (`npm create vite@latest ...
@@ -699,40 +710,40 @@ versions, and appends each line the manifest's `required_lines` names
 that a file lacks (the `.env` lines in `.gitignore`). The scaffold tool
 ships its own default config files;
 `copy_template_file` always overwrites rather than skipping on an
-existing file, so the profile's versions replace them. `init.sh` then
+existing file, so the profile's versions replace them. `site_init.sh` then
 runs `npm install` itself once parity is applied (skipped in a dry
 run), so there's no separate install step to run afterward. Stops
 with a warning to hand-review each file in `manifest.json`'s
 `hand_authored` list.
 
 `--target` may be an existing directory that has no `package.json`, for
-example a fresh clone holding only a `LICENSE`. `init.sh` then scaffolds
+example a fresh clone holding only a `LICENSE`. `site_init.sh` then scaffolds
 into a staging directory named `.<target-name>.init-stage.XXXXXX` beside
 the target and moves each scaffolded entry into the target. An entry
 whose name already exists in the target is kept, logged as skipped and
 discarded with the staging directory, so the target's own files are never
 overwritten by the scaffold. The profile's `always_copy` files are then
 applied as usual and do overwrite. A directory that has a `package.json`
-is refused: use `update.sh`.
+is refused: use `site_update.sh`.
 
-After `init.sh --apply`, run the verification gate. `init.sh` has
+After `site_init.sh --apply`, run the verification gate. `site_init.sh` has
 already run `npm install`:
 
 ```bash
-./scripts/verify.sh --target ../my-new-site
+./scripts/site_verify.sh --target ../my-new-site
 ```
 
-`verify.sh` runs the project's `type-check` script when its
+`site_verify.sh` runs the project's `type-check` script when its
 `package.json` has one (else `tsc -b`), then `npm run build` and
 `npm run lint`, reports each result, and exits non-zero if any fails. On 2026-11-22,
-`init.sh --apply` with `vite-react` (create-vite v9.3.4, Vite 8.3.8)
+`site_init.sh --apply` with `vite-react` (create-vite v9.3.4, Vite 8.3.8)
 produced a project that passed all three.
 
 The scaffold command runs from the target's parent directory with the
 target's own name, because create-vite 9.3.4 created an absolute path
 under the current directory. `vite-react`'s command passes
 `--no-interactive`; without it create-vite prompts for a linter and an
-immediate install and starts the dev server. `init.sh` runs the
+immediate install and starts the dev server. `site_init.sh` runs the
 command without `eval`, splitting its words on whitespace, so an
 argument in `scaffold_command` must not contain a space. The
 `astro-static` command ran on 2026-11-22 (create-astro 5.3.2) with no
@@ -743,12 +754,12 @@ and an update would have downgraded Astro 7 children to the profile's
 old `^5.0.0` pin. After the profile listed `typescript-eslint`,
 `@eslint/js` and `globals` (the config declares browser globals) and
 pinned `astro` `^7.4.13`, a fresh `astro-static` project passed
-`npm run type-check`, build and lint through `verify.sh`.
+`npm run type-check`, build and lint through `site_verify.sh`.
 
 ### Existing project
 
 ```bash
-./scripts/update.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site
+./scripts/site_update.sh --master-config ./configs/base --profile vite-react --target ../my-existing-site
 ```
 
 Run without `--apply` first; it reports what's out of parity (which
@@ -756,8 +767,8 @@ Run without `--apply` first; it reports what's out of parity (which
 which `always_copy` files don't byte-for-byte match the profile, which `required_lines` entries a project file lacks, and, for a profile whose `manifest.json` declares one, the route parity
 check) without writing
 anything. Add `--apply` to actually write the parity-enforcing changes.
-`update.sh` does not run `npm install`; after `--apply`, run it in the
-target and then `./scripts/verify.sh --target <dir>`.
+`site_update.sh` does not run `npm install`; after `--apply`, run it in the
+target and then `./scripts/site_verify.sh --target <dir>`.
 
 `--apply` refuses to start in two cases. If the target has uncommitted
 or untracked changes it stops, unless you pass `--allow-dirty`, which
@@ -768,7 +779,7 @@ renamed. Both checks are skipped when the target is not a git work
 tree; a dry run only reports them.
 
 For a project that is not yet on the profile, run
-`./scripts/preflight.sh --master-config ./configs/base --profile
+`./scripts/site_preflight.sh --master-config ./configs/base --profile
 <name> --target <dir>` first. It reports the project's drift, verifies
 an unmodified copy, applies the update to a second copy, lists the
 files that changed, and verifies that copy again. It needs network
@@ -788,7 +799,7 @@ array either.
 ### Legacy site: read-only inventory
 
 ```bash
-./scripts/inventory.sh --target ../old-site --dump
+./scripts/legacy_inventory.sh --target ../old-site --dump
 ```
 
 Reports git state, `package.json`, top-level entries, files by
@@ -798,15 +809,15 @@ the 20 largest assets, then with `--dump` writes the gulpfile, readme,
 `.gitignore`, `CNAME`, `dev/pages`, `dev/templates`, `dev/data`, `dev/js`
 (files over 30000 bytes as their first 40 lines) and the `dev/scss`
 entry files, so a port is written from the real files. Output goes to
-the terminal and `logs/<target-basename>.inventory.log`. `convert.sh
+the terminal and `logs/<target-basename>.inventory.log`. `site_convert.sh
 --apply` runs it with `--dump` on its `--source`, so a conversion run
-writes both this log and `convert.sh`'s JSON inventory (below), which
+writes both this log and `site_convert.sh`'s JSON inventory (below), which
 resolves each page's `extends`/`includes` and counts shared macros.
 
 ### Legacy gulp+nunjucks project
 
 ```bash
-./scripts/convert.sh --source ../old-site --target ../new-site \
+./scripts/site_convert.sh --source ../old-site --target ../new-site \
   --master-config ./configs/base --profile vite-react --apply
 ```
 
@@ -845,13 +856,13 @@ This is also a grep-based extraction, not a real nunjucks parser;
 known limitation: a macro or include referenced via a computed/variable
 path (not a literal string) won't be found.
 
-With `--apply`, `convert.sh` writes the inventory, runs
-`inventory.sh --dump` on the source (output in
+With `--apply`, `site_convert.sh` writes the inventory, runs
+`legacy_inventory.sh --dump` on the source (output in
 `logs/<source-basename>.inventory.log`; a failure there is a warning,
-not an abort) and then calls `init.sh` to scaffold the target project skeleton against the same
+not an abort) and then calls `site_init.sh` to scaffold the target project skeleton against the same
 `--master-config`/`--profile` you passed in. That scaffold is at full
 profile parity from the moment it's created; nothing left to do there.
-What's left is entirely the content-porting work `convert.sh`
+What's left is entirely the content-porting work `site_convert.sh`
 deliberately doesn't automate. In order:
 
 1. **Read the inventory.** Open
@@ -888,7 +899,7 @@ deliberately doesn't automate. In order:
 6. **Build after every page, not once at the end.** `npm run build`
    (both profiles use this script name). A break introduced by page 3
    should be caught before page 4 is ported on top of it.
-7. **Run `update.sh` against the finished project once every page is
+7. **Run `site_update.sh` against the finished project once every page is
    ported.** This is the actual completion check: a clean, no-drift
    report means the converted project is genuinely on the profile with
    nothing project-specific left over from the conversion process
@@ -899,14 +910,14 @@ deliberately doesn't automate. In order:
 Nothing enforces this order or tracks partial progress across
 sessions; if a conversion spans multiple sessions, note which pages
 are ported yourself (a checklist in the new repo, an issue, whatever
-fits): `convert.sh` doesn't have a "half-converted" state of its own to
+fits): `site_convert.sh` doesn't have a "half-converted" state of its own to
 resume from.
 
 ## Build and publish
 
 The `vite-react` profile deploys through GitHub Actions, not a
 `gh-pages` branch. `.github/workflows/deploy.yml` is in the profile's
-`always_copy` list, so `update.sh --apply` puts the same workflow in
+`always_copy` list, so `site_update.sh --apply` puts the same workflow in
 every child. On a push to `main` it runs `npm ci`, `npm run lint` and
 `npm run build`, then uploads `dist/` and deploys with
 `actions/deploy-pages`; pull requests run lint and build only. Nothing
@@ -925,17 +936,17 @@ One-time setup per repo, in GitHub (not scripted):
   deleting a `gh-pages` branch can leave Pages in the "Not Found"
   state until Source is set again).
 
-Locally, `npm run build` builds to `dist/`, and `verify.sh` runs the
+Locally, `npm run build` builds to `dist/`, and `site_verify.sh` runs the
 whole gate (type check, build, lint).
 
-**Submodule children: Unknown.** `deploy.yml` is profile-wide, so `update.sh --apply` copies it
+**Submodule children: Unknown.** `deploy.yml` is profile-wide, so `site_update.sh --apply` copies it
 into a submodule child too, and it would deploy from the child's own
 repo on a push to `main`. A build-only workflow variant
 (`deploy.build-only.yml`, from the migration toolkit) is not part of
 this profile, and a profile cannot select a different file per child.
 Whether any project is such a child is Unknown.
 
-**If a project scaffolded via `init.sh` is meant to become a submodule
+**If a project scaffolded via `site_init.sh` is meant to become a submodule
 of another repo (this toolkit's own `web/` included), don't scaffold
 it with `--target` pointed inside that parent repo's working tree to
 get there.** No profile's `scaffold_command` initializes git on
@@ -955,7 +966,7 @@ know what's meant to live at that path.
 
 ## Logging
 
-Every script's `LOG_FILE`, and `convert.sh`'s inventory JSON, resolve
+Every script's `LOG_FILE`, and `site_convert.sh`'s inventory JSON, resolve
 under `logs/` at the repo root (`web/logs/`) via `init_log_file` in
 `lib/common.sh`: never `/tmp`, and never dependent on the caller's
 current directory. This matches the same script-relative-default
@@ -964,7 +975,7 @@ elsewhere in these scripts (style_guide_script.md §4: a default output path
 should resolve relative to the script's own location, not the caller's
 cwd).
 
-`web.sh` saves each project's full output to `logs/web/PROJECT.COMMAND.txt`.
+`site.sh` saves each project's full output to `logs/site/PROJECT.COMMAND.txt`.
 The shared-library scripts write under `logs/shared/`, `logs/shared/shell/`
 and `logs/shared/astro/`.
 
@@ -976,13 +987,13 @@ runtime output, not a mix of tracked and untracked files.
 ## `.gitignore`
 
 ```gitignore
-# All toolkit-generated output (logs and the convert.sh inventory)
+# All toolkit-generated output (logs and the site_convert.sh inventory)
 # lives under one directory, ignored as a whole rather than by
 # per-extension pattern (see Logging above).
 logs/
 
 # Defensive: node_modules/dist should never legitimately appear in this
-# repo (init.sh/convert.sh scaffold into a separate --target), but
+# repo (site_init.sh/site_convert.sh scaffold into a separate --target), but
 # ignore them in case a target is ever pointed here by mistake
 node_modules/
 dist/
@@ -999,7 +1010,7 @@ from, not generated output, and stays tracked.
 
 ## Design notes
 
-- **`init.sh`, `update.sh`, and `convert.sh` are independent
+- **`site_init.sh`, `site_update.sh`, and `site_convert.sh` are independent
   entry points**, not subcommands of a dispatcher: there's no
   existing orchestrator script this suite hooks into (unlike, e.g., a
   `submodule_ctl.sh`-style parent), so there was nothing to match by
@@ -1013,11 +1024,11 @@ from, not generated output, and stays tracked.
   directory plus a new `manifest.json`, not a code change to
   `apply_master_config` itself.
 - **The parity-enforcement logic lives once, in `lib/common.sh`'s
-  `apply_master_config`**, and both `init.sh` and `update.sh` call it
+  `apply_master_config`**, and both `site_init.sh` and `site_update.sh` call it
   directly rather than each re-implementing the package.json merge and
-  the manifest-driven file copy loop. `init.sh` applies it to an empty
-  target, `update.sh` applies it as a re-sync against an existing
-  target, `convert.sh` applies it indirectly by calling `init.sh` with
+  the manifest-driven file copy loop. `site_init.sh` applies it to an empty
+  target, `site_update.sh` applies it as a re-sync against an existing
+  target, `site_convert.sh` applies it indirectly by calling `site_init.sh` with
   `--profile` threaded through; same underlying operation, three call
   sites, one implementation, now working from whichever profile was
   resolved rather than a hardcoded file list.
@@ -1038,10 +1049,10 @@ from, not generated output, and stays tracked.
   `acquire_target_lock`, scoped to a hash of the target's canonicalized
   path, so two runs against the same target can't execute concurrently
   while runs against different targets never block each other.
-  `convert.sh` locks `--source` rather than `--target`, since it
-  invokes `init.sh` as a separate process against the same target at
+  `site_convert.sh` locks `--source` rather than `--target`, since it
+  invokes `site_init.sh` as a separate process against the same target at
   the end of its run; locking the target itself first would make
-  `init.sh`'s own lock attempt fail every time.
+  `site_init.sh`'s own lock attempt fail every time.
 - **`remove_superseded_tooling` runs first inside `apply_master_config`**,
   before `merge_package_json` reads the target's `package.json`. A
   package about to be removed as superseded must not also be logged as
@@ -1054,46 +1065,46 @@ from, not generated output, and stays tracked.
   checks for a missing flag, a missing directory, or a missing
   profile, each with its own distinct error message, so no script's
   copy of this logic can drift from another's.
-- **`check_structural_markers` runs from both `init.sh` and
-  `update.sh`, with different meaning at each call site.** It reads a
+- **`check_structural_markers` runs from both `site_init.sh` and
+  `site_update.sh`, with different meaning at each call site.** It reads a
   profile's optional `structural_markers` map and greps each listed
   `hand_authored` file for its expected marker string, catching the
   case where that file was never actually hand-authored at all and is
-  still the scaffold tool's untouched default. `init.sh` treats a
+  still the scaffold tool's untouched default. `site_init.sh` treats a
   missing marker as an expected to-do reminder right after a fresh
   scaffold (and skips the check entirely in a dry run, since the
-  target doesn't exist yet to check); `update.sh` folds the same
+  target doesn't exist yet to check); `site_update.sh` folds the same
   result into its drift count, since by then the review should
   already have happened.
 - **Node version checks extract the numeric major version and compare
   with `(( ))`**, never `[[ x < y ]]` string comparison: `"v9"` sorts
   after `"v22"` lexicographically, a real bug class documented in
   `style_guide_script.md` §12.
-- **`verify.sh` is a fourth independent entry point**, not a step
-  inside `update.sh`. `update.sh` answers whether the project matches
-  the profile; `verify.sh` answers whether it still type-checks,
+- **`site_verify.sh` is a fourth independent entry point**, not a step
+  inside `site_update.sh`. `site_update.sh` answers whether the project matches
+  the profile; `site_verify.sh` answers whether it still type-checks,
   builds and lints, which needs installed dependencies (it installs them when `node_modules` is missing) and writes
   build output, so it takes `--target` only (plus `--install`) and has
   no dry run. It shares `acquire_target_lock` with the others, so it
-  cannot run during an `update.sh` against the same target, and it
+  cannot run during an `site_update.sh` against the same target, and it
   runs all three steps even after a failure so one run reports every
   result.
 - **`merge_package_json` writes `package.json` only when the merge
   changes something**, and merges `engines` like the other three
   fields. The file is rewritten with `jq -S`, which sorts all keys, so
   the first write to a project reorders its top-level keys once.
-- **`preflight.sh` composes `update.sh` and `verify.sh` instead of
+- **`site_preflight.sh` composes `site_update.sh` and `site_verify.sh` instead of
   reimplementing them.** It works on temporary copies named
   `<project>.baseline` and `<project>.preflight`, so the logs it
   produces do not overwrite the real project's, and it takes no lock
-  on the real target because the `update.sh` dry run takes its own.
+  on the real target because the `site_update.sh` dry run takes its own.
 - **New checks are manifest and tool-role data, not code per
   profile.** `merge_fields`, `requires_files`, `review_patterns`,
   `deploy_branch`, `required_lines` and the role keys above are read by shared functions
   in `lib/common.sh`; a profile without them behaves as before, which
   is why `astro-static` needed no change beyond its `always_copy`
   list. The pinned server setting check is the one exception: it is
-  the same for every profile, so it is code in `update.sh`. A
+  the same for every profile, so it is code in `site_update.sh`. A
   `port`, `strictPort` or `open` key in a site's `vite.config.ts` or
   `astro.config.mjs` counts as drift, because every site uses its
   tool's default ports and opens no browser.

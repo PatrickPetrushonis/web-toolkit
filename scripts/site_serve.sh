@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dev_changed.sh [--list] [PROJECT...]
+# site_serve.sh [--list] [PROJECT...]
 #
 # Starts `npm run dev` in every project registered in config.sh that has
 # uncommitted or untracked changes, commits not pushed to its upstream branch,
@@ -36,26 +36,26 @@ if [[ $EUID -eq 0 ]]; then
     die "do not run this with sudo; it starts servers that write files a normal user must own."
 fi
 
-DC_SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-DC_TOOLKIT_DIR="$(cd "$DC_SCRIPT_DIR/.." && pwd)"
-DC_ROOT="$(cd "$DC_TOOLKIT_DIR/.." && pwd)"
-DC_LOG_DIR="$DC_TOOLKIT_DIR/logs/dev"
-DC_SELF="$DC_SCRIPT_DIR/dev_changed.sh"
-DC_CONFIG_FILE="$DC_SCRIPT_DIR/config.sh"
-DC_URL_WAIT=30   # seconds to wait for a server to print its URL
+SS_SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+SS_TOOLKIT_DIR="$(cd "$SS_SCRIPT_DIR/.." && pwd)"
+SS_ROOT="$(cd "$SS_TOOLKIT_DIR/.." && pwd)"
+SS_LOG_DIR="$SS_TOOLKIT_DIR/logs/dev"
+SS_SELF="$SS_SCRIPT_DIR/site_serve.sh"
+SS_CONFIG_FILE="$SS_SCRIPT_DIR/config.sh"
+SS_URL_WAIT=30   # seconds to wait for a server to print its URL
 
-[[ -f "$DC_CONFIG_FILE" ]] || die "missing config: $DC_CONFIG_FILE"
+[[ -f "$SS_CONFIG_FILE" ]] || die "missing config: $SS_CONFIG_FILE"
 # config.sh is the toolkit's registry; sourced with -u off because its variables are not known here.
 set +u
 # shellcheck source=/dev/null
-source "$DC_CONFIG_FILE"
+source "$SS_CONFIG_FILE"
 set -u
-declare -p PROJECTS &>/dev/null || die "$DC_CONFIG_FILE defines no PROJECTS array"
+declare -p PROJECTS &>/dev/null || die "$SS_CONFIG_FILE defines no PROJECTS array"
 (( ${#PROJECTS[@]} > 0 )) || die "PROJECTS is empty"
 
 # Prints the usage text.
 usage() {
-    sed -n '2,/^set -euo pipefail/p' "$DC_SELF" | sed -e '/^set -euo pipefail/d' -e 's/^# \{0,1\}//'
+    sed -n '2,/^set -euo pipefail/p' "$SS_SELF" | sed -e '/^set -euo pipefail/d' -e 's/^# \{0,1\}//'
 }
 
 LIST_ONLY=0
@@ -75,7 +75,7 @@ if (( ${#NAMES[@]} > 0 )); then
     for name in "${NAMES[@]}"; do
         found=0
         for known in "${PROJECTS[@]}"; do [[ "$known" == "$name" ]] && found=1; done
-        (( found )) || die "unknown project '$name' (see: web.sh projects)"
+        (( found )) || die "unknown project '$name' (see: site.sh projects)"
         CANDIDATES+=("$name")
     done
 fi
@@ -87,7 +87,7 @@ SKIPPED=()
 # Sets REASON[$1] and returns 0 when project $1 has changes to look at; returns 1 when it has none.
 # A project that cannot be read adds a line to SKIPPED and returns 1.
 classify() {
-    local name="$1" dir="$DC_ROOT/$1" dirty upstream ahead parts=()
+    local name="$1" dir="$SS_ROOT/$1" dirty upstream ahead parts=()
     if [[ ! -d "$dir/.git" ]]; then
         SKIPPED+=("$name: not a git work tree")
         return 1
@@ -109,7 +109,7 @@ classify() {
 
 for name in "${CANDIDATES[@]}"; do
     if classify "$name"; then
-        if [[ ! -d "$DC_ROOT/$name/node_modules" ]]; then
+        if [[ ! -d "$SS_ROOT/$name/node_modules" ]]; then
             SKIPPED+=("$name: ${REASON[$name]}, but no node_modules (run npm install there)")
         else
             SELECTED+=("$name")
@@ -127,7 +127,7 @@ done
 (( LIST_ONLY == 0 )) || exit 0
 (( ${#SELECTED[@]} > 0 )) || { echo "nothing to start"; exit 0; }
 
-mkdir -p -- "$DC_LOG_DIR"
+mkdir -p -- "$SS_LOG_DIR"
 declare -A PIDS=()
 
 # Stops every server group this script started.
@@ -145,9 +145,9 @@ trap cleanup INT TERM EXIT
 
 # Starts `npm run dev` for project $1 in its own session so cleanup can stop npm and its children.
 start_site() {
-    local name="$1" log="$DC_LOG_DIR/$1.dev.log"
+    local name="$1" log="$SS_LOG_DIR/$1.dev.log"
     : > "$log"
-    ( cd "$DC_ROOT/$name" && exec setsid npm run dev ) > "$log" 2>&1 &
+    ( cd "$SS_ROOT/$name" && exec setsid npm run dev ) > "$log" 2>&1 &
     PIDS[$name]=$!
 }
 
@@ -155,11 +155,11 @@ for name in "${SELECTED[@]}"; do
     start_site "$name"
 done
 
-# Prints the first http URL in project $1's log, waiting up to DC_URL_WAIT seconds; prints a failure
+# Prints the first http URL in project $1's log, waiting up to SS_URL_WAIT seconds; prints a failure
 # line when the server exits first.
 report_url() {
-    local name="$1" log="$DC_LOG_DIR/$1.dev.log" pid="${PIDS[$1]}" waited=0 url=""
-    while (( waited < DC_URL_WAIT )); do
+    local name="$1" log="$SS_LOG_DIR/$1.dev.log" pid="${PIDS[$1]}" waited=0 url=""
+    while (( waited < SS_URL_WAIT )); do
         url="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -Eo 'https?://[^ ]+' | head -n 1 || true)"
         [[ -z "$url" ]] || { printf '  %-22s %s\n' "$name" "$url"; return 0; }
         if ! kill -0 "$pid" 2>/dev/null; then
@@ -169,10 +169,10 @@ report_url() {
         sleep 1
         waited=$(( waited + 1 ))
     done
-    printf '  %-22s no URL after %ss; see %s\n' "$name" "$DC_URL_WAIT" "$log"
+    printf '  %-22s no URL after %ss; see %s\n' "$name" "$SS_URL_WAIT" "$log"
 }
 
-echo "servers (logs in $DC_LOG_DIR):"
+echo "servers (logs in $SS_LOG_DIR):"
 for name in "${SELECTED[@]}"; do
     report_url "$name" || true
 done

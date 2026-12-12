@@ -408,7 +408,7 @@ listing_write() {
 }
 
 listing_next() {
-    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit config.sh in the toolkit"
+    echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit config.sh in the toolkit"
 }
 
 # ---- candidate: grid-wide-screen
@@ -587,7 +587,7 @@ candidate_grid_wide_screen_write() {
 }
 
 candidate_grid_wide_screen_next() {
-    echo "next: bash ${SCRIPT_DIR}/web.sh update <site> --apply for each site named above, then bash ${SCRIPT_DIR}/web.sh verify"
+    echo "next: bash ${SCRIPT_DIR}/site.sh update <site> --apply for each site named above, then bash ${SCRIPT_DIR}/site.sh verify"
 }
 
 # ---- candidate: theme
@@ -877,7 +877,7 @@ candidate_theme_write() {
 }
 
 candidate_theme_next() {
-    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above"
+    echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit in each site named above"
 }
 
 # ---- candidate: section
@@ -1169,7 +1169,7 @@ textpack_write() {
 }
 
 textpack_next() {
-    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above and config.sh in the toolkit"
+    echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit in each site named above and config.sh in the toolkit"
 }
 
 # ---- candidate: footer
@@ -1748,7 +1748,7 @@ candidate_scroll_shared_write() {
 }
 
 candidate_scroll_shared_next() {
-    echo "next: bash ${SCRIPT_DIR}/web.sh drift, then bash ${SCRIPT_DIR}/web.sh verify, then commit in each site named above and config.sh in the toolkit"
+    echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit in each site named above and config.sh in the toolkit"
 }
 
 # ---- registry

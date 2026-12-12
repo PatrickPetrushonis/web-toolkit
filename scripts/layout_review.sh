@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# site_inventory.sh SITE gather|verify [ORIGINAL_REF]
+# layout_review.sh SITE gather|verify [ORIGINAL_REF]
 #
 # gather  One read-only data round for a site's differences from its original
-#         build. Writes /tmp/site_inventory_SITE_gather.txt.
+#         build. Writes /tmp/layout_review_SITE_gather.txt.
 #         Needs a prior `bash site_migrate.sh SITE verify` (its log and
 #         layout report are the input). Changes nothing.
 # verify  Runs the site_migrate.sh verify gate, then prints what is left and, per residual
 #         group, a DIAGNOSIS: the box change in words, the markup and the rules behind it.
-#         Writes /tmp/site_inventory_SITE_verify.txt.
+#         Writes /tmp/layout_review_SITE_verify.txt.
 #
-#         LAYOUT_AUDIT_TOLERANCE=0 bash site_inventory.sh SITE verify  shows the differences of up to
+#         LAYOUT_AUDIT_TOLERANCE=0 bash layout_review.sh SITE verify  shows the differences of up to
 #         2px that the audit ignores by default (layout_audit.py reads the variable).
 #         LAYOUT_AUDIT_PROBE='sel;sel' adds computed width, padding and margin of the first match of
 #         each selector, in both builds, under PROBES (layout_audit.py reads the variable).
@@ -18,14 +18,14 @@
 #         `## 0.18 Layout audit exceptions` table, one row per item and property with its width range
 #         and the given reason, then runs the gate again. Only box and scrollHeight differences are
 #         accepted (type differences and MISSING elements are refused unless a 5th argument `force`).
-#         bash site_inventory.sh SITE accept "REASON" [force]. This is the only mode that writes.
+#         bash layout_review.sh SITE accept "REASON" [force]. This is the only mode that writes.
 #
 # grep    Every scss declaration (original and current) whose selector path or property
 #         matches REGEX, and every tsx line that matches it. Writes
-#         /tmp/site_inventory_SITE_grep.txt and prints it.
+#         /tmp/layout_review_SITE_grep.txt and prints it.
 #
 # diff    The original ref against the working tree for the given paths
-#         (git diff -U0), uncapped. Writes /tmp/site_inventory_SITE_diff.txt and prints it.
+#         (git diff -U0), uncapped. Writes /tmp/layout_review_SITE_diff.txt and prints it.
 #
 # ORIGINAL_REF defaults to the `original ref:` line in /tmp/SITE_verify.log.
 
@@ -56,10 +56,10 @@ fi
 if [ -z "$SITE" ] || { [ "$MODE" != gather ] && [ "$MODE" != verify ] && [ "$MODE" != grep ] && [ "$MODE" != diff ] && [ "$MODE" != accept ]; } \
    || { [ "$MODE" = grep ] && [ -z "$REGEX" ]; } || { [ "$MODE" = diff ] && [ -z "${3:-}" ]; } \
    || { [ "$MODE" = accept ] && [ -z "$REASON" ]; }; then
-  echo "usage: bash site_inventory.sh SITE gather|verify [ORIGINAL_REF]"
-  echo "       bash site_inventory.sh SITE grep REGEX [ORIGINAL_REF]"
-  echo "       bash site_inventory.sh SITE diff PATH [PATH...]"
-  echo "       bash site_inventory.sh SITE accept \"REASON\" [force]"
+  echo "usage: bash layout_review.sh SITE gather|verify [ORIGINAL_REF]"
+  echo "       bash layout_review.sh SITE grep REGEX [ORIGINAL_REF]"
+  echo "       bash layout_review.sh SITE diff PATH [PATH...]"
+  echo "       bash layout_review.sh SITE accept \"REASON\" [force]"
   exit 2
 fi
 
@@ -68,7 +68,7 @@ REPO="$ROOT/$SITE"
 AUDIT="/tmp/color_audit_$SITE"
 LOG="/tmp/${SITE}_verify.log"
 REPORT="$AUDIT/layout_report.txt"
-OUT="/tmp/site_inventory_${SITE}_${MODE}.txt"
+OUT="/tmp/layout_review_${SITE}_${MODE}.txt"
 
 if [ ! -d "$REPO/.git" ]; then
   echo "no git repo at $REPO"
@@ -88,7 +88,7 @@ if ! git -C "$REPO" rev-parse --verify -q "${REF}^{commit}" >/dev/null; then
   exit 2
 fi
 
-PYF="$(mktemp /tmp/site_inventory_py.XXXXXX)"
+PYF="$(mktemp /tmp/layout_review_py.XXXXXX)"
 trap 'rm -f "$PYF"' EXIT
 
 cat > "$PYF" <<'PYEOF'
@@ -942,13 +942,13 @@ gather() {
   grep -rnE '^\$[a-z-]*screen:' "$ROOT"/*/src/styles/utilities/_variables.scss 2>/dev/null
 
   sec "TOOLS"
-  sha256sum "$SCRIPT_DIR/layout_audit.py" "$SCRIPT_DIR/site_migrate.sh" "$SCRIPT_DIR/site_inventory.sh" 2>/dev/null
+  sha256sum "$SCRIPT_DIR/layout_audit.py" "$SCRIPT_DIR/site_migrate.sh" "$SCRIPT_DIR/layout_review.sh" 2>/dev/null
   echo "-- extra widths in site_migrate.sh"
   grep -nE 'extra-widths|EXTRA_WIDTHS' "$SCRIPT_DIR/site_migrate.sh" 2>/dev/null
 }
 
 verify() {
-  VOUT="/tmp/site_inventory_${SITE}_verify.out"
+  VOUT="/tmp/layout_review_${SITE}_verify.out"
   bash "$SCRIPT_DIR/site_migrate.sh" "$SITE" verify > "$VOUT" 2>&1
   RC=$?
   sec "GATE"
@@ -975,7 +975,7 @@ verify() {
 
 accept() {
   [ -n "$PROFILE" ] || { echo "no docs/style_profile_*.md in $REPO"; return 2; }
-  VOUT="/tmp/site_inventory_${SITE}_accept.out"
+  VOUT="/tmp/layout_review_${SITE}_accept.out"
   env -u LAYOUT_AUDIT_TOLERANCE -u LAYOUT_AUDIT_PROBE bash "$SCRIPT_DIR/site_migrate.sh" "$SITE" verify > "$VOUT" 2>&1
   sec "BEFORE (default tolerance)"
   grep -E '^(== result|[0-9]+ error|ERROR|[0-9]+ changed|changed [0-9]+)' "$VOUT" | head -20

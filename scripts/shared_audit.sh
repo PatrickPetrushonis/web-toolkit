@@ -67,7 +67,7 @@ SA_CONFIG_FILE="$SA_SCRIPT_DIR/config.sh"
 [[ -f "$SA_HELPER" ]] || die "missing helper: $SA_HELPER"
 [[ -f "$SA_CONFIG_FILE" ]] || die "missing config: $SA_CONFIG_FILE"
 
-# config.sh is the toolkit's registry (web.sh reads it the same way). It is
+# config.sh is the toolkit's registry (site.sh reads it the same way). It is
 # sourced at top level so its associative array stays global, with -u off
 # because its variables are not known to this script.
 set +u

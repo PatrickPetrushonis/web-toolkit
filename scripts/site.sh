@@ -5,21 +5,21 @@ set -euo pipefail
 # Every command can be run from any directory. A project is named as
 # config.sh lists it, and each runs under the profile config.sh gives it.
 #
-# Usage: web.sh COMMAND [ARGS]
+# Usage: site.sh COMMAND [ARGS]
 #   help                                this list
 #   projects                            each project with its profile
 #   status [PROJECT...]                 branch and uncommitted changes
-#   drift [PROJECT...]                  update.sh dry run, one line each
+#   drift [PROJECT...]                  site_update.sh dry run, one line each
 #   preflight [PROJECT...] [--skip-baseline]
-#                                       preflight.sh, one line each
-#   verify [PROJECT...] [--install]     verify.sh, one line each
+#                                       site_preflight.sh, one line each
+#   verify [PROJECT...] [--install]     site_verify.sh, one line each
 #   update PROJECT [--apply] [--allow-dirty]
-#                                       update.sh on one project
+#                                       site_update.sh on one project
 #   scratch DIR                         copy the master config to DIR
 # drift, preflight and update also take --master-config DIR, which replaces
 # the toolkit's configs/base (a scratch copy, for example). Without PROJECT,
 # drift, preflight, verify and status visit every project. drift, preflight
-# and verify write each run's full output to logs/web/PROJECT.COMMAND.txt.
+# and verify write each run's full output to logs/site/PROJECT.COMMAND.txt.
 # Exit status: 0 when every project succeeds; 1 when any project fails or on a
 # usage error.
 
@@ -68,7 +68,7 @@ parse_args() {
         arg="$1"
         if [[ "$arg" == --* ]]; then
             [[ " ${COMMAND_FLAGS[$command_name]} " == *" ${arg} "* ]] \
-                || die "'${command_name}' does not take ${arg} (see: web.sh help)"
+                || die "'${command_name}' does not take ${arg} (see: site.sh help)"
             case "$arg" in
                 --master-config)
                     (( $# >= 2 )) || die "--master-config needs a directory"
@@ -97,7 +97,7 @@ select_projects() {
         return 0
     fi
     for name in "${ARG_NAMES[@]}"; do
-        [[ -n "${PROJECT_PROFILE[$name]:-}" ]] || die "unknown project '${name}' (see: web.sh projects)"
+        [[ -n "${PROJECT_PROFILE[$name]:-}" ]] || die "unknown project '${name}' (see: site.sh projects)"
         SELECTED+=("$name")
     done
 }
@@ -209,7 +209,7 @@ cmd_drift() {
             --master-config "$ARG_MASTER" --profile "${PROJECT_PROFILE[$name]}" --target "$PROJECT_DIR" \
             "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}"
         if (( RUN_RC != 0 )); then
-            report FAIL "$name" "update.sh exit ${RUN_RC} (see ${RUN_OUT})"
+            report FAIL "$name" "site_update.sh exit ${RUN_RC} (see ${RUN_OUT})"
             count_failure
             continue
         fi
@@ -274,13 +274,13 @@ cmd_verify() {
     finish "${#SELECTED[@]}"
 }
 
-# Runs update.sh on one project with its output on the terminal. --apply
+# Runs site_update.sh on one project with its output on the terminal. --apply
 # writes; without it the run is a dry run.
 cmd_update() {
     local args=()
     require_master
     require_script "$UPDATE_SH"
-    (( ${#ARG_NAMES[@]} == 1 )) || die "'update' takes exactly one PROJECT (see: web.sh projects)"
+    (( ${#ARG_NAMES[@]} == 1 )) || die "'update' takes exactly one PROJECT (see: site.sh projects)"
     select_projects
     locate_project "${SELECTED[0]}" || exit 1
     project_pack_args "${SELECTED[0]}"
@@ -304,7 +304,7 @@ cmd_scratch() {
     mkdir -p -- "$dir"
     tar -C "$MASTER_CONFIG" -cf - . | tar -C "$dir" -xf -
     echo "scratch master config: ${dir}"
-    echo "use it with: web.sh drift|preflight|update --master-config ${dir}"
+    echo "use it with: site.sh drift|preflight|update --master-config ${dir}"
 }
 
 (( $# >= 1 )) || { usage; exit 1; }
@@ -317,12 +317,12 @@ case "$COMMAND_NAME" in
     projects)
         not_root projects
         parse_args projects "$@"
-        (( ${#ARG_NAMES[@]} == 0 )) || die "'projects' takes no arguments (see: web.sh help)"
+        (( ${#ARG_NAMES[@]} == 0 )) || die "'projects' takes no arguments (see: site.sh help)"
         cmd_projects ;;
     status|drift|preflight|verify|update|scratch)
         not_root "$COMMAND_NAME"
         parse_args "$COMMAND_NAME" "$@"
         "cmd_${COMMAND_NAME}" ;;
     *)
-        die "unknown command '${COMMAND_NAME}' (see: web.sh help)" ;;
+        die "unknown command '${COMMAND_NAME}' (see: site.sh help)" ;;
 esac

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: site_migrate.sh SITE PHASE
-#   apply   web.sh update --apply --allow-dirty, then npm install
+#   apply   site.sh update --apply --allow-dirty, then npm install
 #   deps    remove dependencies.sass (kept in devDependencies by the profile), then npm install
 #   clean   git rm -f the pre-migration files listed for SITE, modified or not (stages the deletions only)
 #   fixaudit  npm audit fix (lockfile only, no --force), then npm audit and the diff stat
@@ -33,7 +33,7 @@ case "$PHASE" in apply | deps | clean | fixaudit | audit | layout | verify) ;; *
 [ -d "$DIR/.git" ] || { echo "ABORT: $DIR is not a git repo" >&2; exit 1; }
 
 phase_apply() {
-  "$TOOLKIT/scripts/web.sh" update "$SITE" --apply --allow-dirty || return 1
+  "$TOOLKIT/scripts/site.sh" update "$SITE" --apply --allow-dirty || return 1
   (cd "$DIR" && npm install) || return 1
 }
 

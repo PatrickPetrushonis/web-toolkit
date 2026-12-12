@@ -2,15 +2,15 @@
 # Shows what moving a project onto a profile would do, without touching
 # the project. Works on temporary copies (node_modules, dist and .git are
 # not copied): a baseline copy is verified as it is, a second copy gets
-# `update.sh --apply` and is verified again. The real project only gets
-# the read-only `update.sh` dry run. See README.md "The scripts".
+# `site_update.sh --apply` and is verified again. The real project only gets
+# the read-only `site_update.sh` dry run. See README.md "The scripts".
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'USAGE'
-Usage: preflight.sh --master-config <dir> --profile <name> --target <dir>
+Usage: site_preflight.sh --master-config <dir> --profile <name> --target <dir>
                     [--pack <name>]... [--skip-baseline] [--keep]
 
   --master-config <dir>  Directory holding profiles (expects
@@ -57,7 +57,7 @@ TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
 NAME="$(target_name "$TARGET_DIR")"
 
 init_log_file "${NAME}.preflight.log"
-# No target lock here: the update.sh dry run below takes its own lock on
+# No target lock here: the site_update.sh dry run below takes its own lock on
 # the real target, and each copy is locked by the scripts that use it.
 
 WORK="$(mktemp -d)"
@@ -95,7 +95,7 @@ log_info "preflight for ${TARGET_DIR} (profile: ${PROFILE})"
 
 echo
 echo "== 1. drift of the real project (read-only)"
-run_quiet "${WORK}/drift.out" "${SCRIPT_DIR}/update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "$TARGET_DIR" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}"
+run_quiet "${WORK}/drift.out" "${SCRIPT_DIR}/site_update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "$TARGET_DIR" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}"
 DRIFT_RC="$LAST_RC"
 
 BASELINE="skipped"
@@ -103,14 +103,14 @@ if (( ! SKIP_BASELINE )); then
     echo
     echo "== 2. baseline: the unmodified copy"
     copy_project "${WORK}/${NAME}.baseline"
-    run_quiet "${WORK}/baseline.out" "${SCRIPT_DIR}/verify.sh" --target "${WORK}/${NAME}.baseline" --install
+    run_quiet "${WORK}/baseline.out" "${SCRIPT_DIR}/site_verify.sh" --target "${WORK}/${NAME}.baseline" --install
     if (( LAST_RC == 0 )); then BASELINE="PASS"; else BASELINE="FAIL"; fi
 fi
 
 echo
 echo "== 3. update applied to a copy"
 copy_project "${WORK}/${NAME}.preflight"
-run_quiet "${WORK}/update.out" "${SCRIPT_DIR}/update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "${WORK}/${NAME}.preflight" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}" --apply
+run_quiet "${WORK}/update.out" "${SCRIPT_DIR}/site_update.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" --target "${WORK}/${NAME}.preflight" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}" --apply
 UPDATE_RC="$LAST_RC"
 echo "  files the update changes:"
 CHANGES="$(diff -rq --exclude=node_modules --exclude=dist --exclude=.git "$TARGET_DIR" "${WORK}/${NAME}.preflight" || true)"
@@ -122,7 +122,7 @@ fi
 
 echo
 echo "== 4. after the update: the updated copy"
-run_quiet "${WORK}/after.out" "${SCRIPT_DIR}/verify.sh" --target "${WORK}/${NAME}.preflight" --install
+run_quiet "${WORK}/after.out" "${SCRIPT_DIR}/site_verify.sh" --target "${WORK}/${NAME}.preflight" --install
 AFTER_RC="$LAST_RC"
 if (( AFTER_RC == 0 )); then AFTER="PASS"; else AFTER="FAIL"; fi
 

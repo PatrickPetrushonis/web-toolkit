@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # every value is read by the script that sources this
-# Sourced by web.sh; not executable.
+# Sourced by site.sh; not executable.
 # Expects SCRIPTS_DIR (the scripts/ directory) to be set by the caller.
 
 TOOLKIT_ROOT="$(cd "${SCRIPTS_DIR}/.." && pwd)"
@@ -10,12 +10,12 @@ MASTER_CONFIG="${WEB_MASTER_CONFIG:-${TOOLKIT_ROOT}/configs/base}"
 # The directory that holds the projects: the one beside the toolkit.
 PROJECTS_DIR="${WEB_PROJECTS_DIR:-$(cd "${TOOLKIT_ROOT}/.." && pwd)}"
 # Full output of every per-project run, one file per project and command.
-OUT_DIR="${WEB_OUT_DIR:-${TOOLKIT_ROOT}/logs/web}"
+OUT_DIR="${WEB_OUT_DIR:-${TOOLKIT_ROOT}/logs/site}"
 
-INIT_SH="${SCRIPTS_DIR}/init.sh"
-UPDATE_SH="${SCRIPTS_DIR}/update.sh"
-PREFLIGHT_SH="${SCRIPTS_DIR}/preflight.sh"
-VERIFY_SH="${SCRIPTS_DIR}/verify.sh"
+INIT_SH="${SCRIPTS_DIR}/site_init.sh"
+UPDATE_SH="${SCRIPTS_DIR}/site_update.sh"
+PREFLIGHT_SH="${SCRIPTS_DIR}/site_preflight.sh"
+VERIFY_SH="${SCRIPTS_DIR}/site_verify.sh"
 
 # The projects the commands visit, in this order, and the one profile each
 # is managed under. A project belongs to exactly one profile.

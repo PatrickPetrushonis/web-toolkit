@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'USAGE'
-Usage: verify.sh --target <dir> [--install] [--context <n>]
+Usage: site_verify.sh --target <dir> [--install] [--context <n>]
 
   --target <dir>   Project to verify. Must already have a package.json.
   --install        Run `npm install` in the target first. Without it, the

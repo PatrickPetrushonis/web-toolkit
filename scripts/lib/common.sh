@@ -8,7 +8,7 @@
 # per-child override, no layering, no drift. A child may still declare
 # things its profile doesn't mention at all; those are preserved
 # untouched. Profiles are never mixed - one is chosen per project, once,
-# at init.sh time.
+# at site_init.sh time.
 set -euo pipefail
 
 if (( BASH_VERSINFO[0] < 4 )); then
@@ -56,7 +56,7 @@ fi
 # Anything read via `< <(...)` that can fail in a way worth catching
 # needs its own explicit pre-check using a plain command, not an
 # assumption that a bad input will halt the script (see
-# remove_superseded_tooling's `jq empty` check and convert.sh's
+# remove_superseded_tooling's `jq empty` check and site_convert.sh's
 # readability check before its `find_templates` read).
 
 # Exits with an error if the named variable is already non-empty -
@@ -78,7 +78,7 @@ reject_if_already_set() {
 # this can fail - missing --master-config, missing master config
 # directory, missing --profile, or profile not found - rather than
 # letting a later, less specific check catch an earlier problem
-# transitively. Centralized here so init.sh, update.sh, and convert.sh
+# transitively. Centralized here so site_init.sh, site_update.sh, and site_convert.sh
 # share one implementation instead of three independent copies that
 # can silently diverge from each other (style_guide_script.md §3). Sets
 # PROFILE_DIR. Callers must set MASTER_CONFIG and PROFILE before
@@ -120,7 +120,7 @@ log_error() { log "ERROR" "$1" >&2; }
 # same target can't execute concurrently while runs against different
 # targets never block each other. Hashes the canonicalized target path
 # when it already exists, or its canonicalized parent directory plus
-# basename when it doesn't yet (e.g. init.sh's target, which this same
+# basename when it doesn't yet (e.g. site_init.sh's target, which this same
 # run creates) - so two different relative paths to the same target
 # still collide on the same lock file. Known limitation: a target
 # reached via a symlink that resolves elsewhere is not detected as the
@@ -379,11 +379,11 @@ merge_package_json() {
 # profile or not. profile_dir must contain manifest.json - there is no
 # implicit default file set once profiles exist, so a profile without
 # one is a configuration error, not a fallback case. Called identically
-# from init.sh and update.sh, both of which resolve PROFILE_DIR
+# from site_init.sh and site_update.sh, both of which resolve PROFILE_DIR
 # themselves and pass it here as master_dir. Sets APPLY_CHANGED_COUNT
 # and APPLY_UNCHANGED_COUNT across everything touched. A target
 # package.json that doesn't exist yet is tolerated only when DRY_RUN is
-# set (e.g. init.sh checking before the scaffold has run); otherwise
+# set (e.g. site_init.sh checking before the scaffold has run); otherwise
 # it's an error. Respects DRY_RUN via the functions it calls.
 apply_master_config() {
     local master_dir="$1" target_dir="$2"
@@ -511,9 +511,9 @@ read_jq_array() {
 # project. It only checks that whatever structural piece is actually
 # required is still present, so "this file was never hand-authored at
 # all, still the scaffold default" is distinguishable from "this file
-# was customized and is fine." Called from both init.sh and update.sh:
-# init.sh treats a missing marker as an expected to-do reminder on a
-# fresh scaffold, not an error, while update.sh folds it into its
+# was customized and is fine." Called from both site_init.sh and site_update.sh:
+# site_init.sh treats a missing marker as an expected to-do reminder on a
+# fresh scaffold, not an error, while site_update.sh folds it into its
 # drift count, since by then the review should already have happened.
 # Sets MARKER_PRESENT_COUNT and MARKER_MISSING_COUNT. Read-only;
 # unaffected by DRY_RUN.
@@ -653,7 +653,7 @@ warn_superseded_scripts() {
     return 0
 }
 
-# Manifest checks run by update.sh after the profile is applied. All are
+# Manifest checks run by site_update.sh after the profile is applied. All are
 # optional manifest fields (absent means a no-op) and read-only.
 #   requires_files   files the target must have for the profile to work
 #                    (e.g. package-lock.json, since the workflow runs
@@ -790,7 +790,7 @@ remove_superseded_scripts() {
 # --- target_name ----------------------------------------------------------
 # Prints the basename of the target's canonical path, so `--target .` or
 # `--target ..` names logs after the directory instead of ".". Works for a
-# target that does not exist yet (init.sh), using the name as given.
+# target that does not exist yet (site_init.sh), using the name as given.
 target_name() {
     local target="$1"
     if [[ -d "$target" ]]; then

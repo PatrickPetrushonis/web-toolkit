@@ -10,7 +10,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'USAGE'
-Usage: inventory.sh --target <dir> [--dump]
+Usage: legacy_inventory.sh --target <dir> [--dump]
 
   --target <dir>   Site directory to inventory.
   --dump           After the inventory, dump the source files under a

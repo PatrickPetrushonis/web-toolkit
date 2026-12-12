@@ -2,14 +2,14 @@
 # Scaffolds a new project and brings it into exact parity with a single
 # profile under a master config. See README.md "Master/child
 # relationship" for the zero-drift-per-profile policy this enforces,
-# and for how init.sh relates to update.sh and convert.sh.
+# and for how site_init.sh relates to site_update.sh and site_convert.sh.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
     cat <<'EOF'
-Usage: init.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
+Usage: site_init.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
 
   --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/). Exactly one - there
@@ -23,11 +23,11 @@ Usage: init.sh --master-config <dir> --profile <name> --target <dir> [--pack <na
                           whose names already exist in it are kept as
                           they are and skipped. A directory that holds a
                           package.json is an existing project: use
-                          update.sh.
+                          site_update.sh.
   --pack <name>          A pack the profile defines in manifest.json
                           ("packs"), applied with the profile. Repeatable.
   --apply                Actually write changes. Without this flag,
-                          init.sh reports what it would do and exits.
+                          site_init.sh reports what it would do and exits.
 EOF
 }
 
@@ -57,7 +57,7 @@ resolve_profile_dir
 [[ -z "$TARGET_DIR" ]] && { echo "ERROR: --target is required" >&2; exit 1; }
 if [[ -e "$TARGET_DIR" ]]; then
     [[ -d "$TARGET_DIR" ]] || { echo "ERROR: target exists and is not a directory: $TARGET_DIR" >&2; exit 1; }
-    [[ -e "${TARGET_DIR}/package.json" ]] && { echo "ERROR: target already holds a project (package.json found): $TARGET_DIR (use update.sh, not init.sh, on an existing project)" >&2; exit 1; }
+    [[ -e "${TARGET_DIR}/package.json" ]] && { echo "ERROR: target already holds a project (package.json found): $TARGET_DIR (use site_update.sh, not site_init.sh, on an existing project)" >&2; exit 1; }
     TARGET_EXISTS=1
 fi
 
@@ -161,8 +161,8 @@ else
     INSTALLED="yes"
 fi
 
-# Checked here too, not just in update.sh: a project that only ever
-# runs init.sh and never update.sh again would otherwise get zero
+# Checked here too, not just in site_update.sh: a project that only ever
+# runs site_init.sh and never site_update.sh again would otherwise get zero
 # protection from this check. Not folded into SYNCED/UNCHANGED - right
 # after a fresh scaffold these markers are expected to be missing,
 # not drifted; this is a to-do reminder for this run, not an error.
