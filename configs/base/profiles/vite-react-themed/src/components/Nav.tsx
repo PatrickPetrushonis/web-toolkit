@@ -43,7 +43,7 @@ export function Nav() {
   };
 
   const renderItem = (item: NavItem) => {
-    const className = item.primary ? 'button' : 'nav__link';
+    const className = item.primary ? 'button nav__primary' : 'nav__link';
     if (item.kind === 'page') {
       return (
         <Link className={className} to={item.href} onClick={closeMenu}>

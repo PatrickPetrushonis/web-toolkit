@@ -129,6 +129,20 @@
   }
 }
 
+// A primary entry (Nav.tsx adds .nav__primary to its .button). A token left null leaves its
+// declaration out.
+.nav__menu .nav__primary {
+  background-color: tokens.$primary-background-color;
+  border: tokens.$primary-border;
+  color: tokens.$primary-color;
+
+  &:hover {
+    background-color: tokens.$primary-hover-background-color;
+    border-color: tokens.$primary-hover-border-color;
+    color: tokens.$primary-hover-color;
+  }
+}
+
 // Script-toggled: .header-container--slim (Header.tsx) drops the margin from $nav-screen up.
 .header-container--slim .nav__link {
   @include breakpoint($nav-screen) {
