@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { useElementHeight } from '../hooks/useElementHeight';
+import { FOOTER_RESERVE } from '../utils/footer.config';
 import { SITE_NAME } from '../utils/layout.config';
 import { Footer } from './Footer';
 import { Header } from './Header';
@@ -14,7 +15,7 @@ interface LayoutProps {
 }
 
 export function Layout({ pagename, children }: LayoutProps) {
-  const [footerRef, footerHeight] = useElementHeight<HTMLDivElement>();
+  const [footerRef, footerHeight] = useElementHeight<HTMLDivElement>(FOOTER_RESERVE);
   const { pathname, hash } = useLocation();
   const previousPath = useRef<string | null>(null);
 
@@ -54,8 +55,8 @@ export function Layout({ pagename, children }: LayoutProps) {
       </div>
 
       {/* The footer is out of normal flow, so this rule reserves its measured
-          height below the content. It is a stylesheet rule, not an inline
-          style on #section-top. */}
+          height below the content (the box FOOTER_RESERVE names). It is a
+          stylesheet rule, not an inline style on #section-top. */}
       {footerHeight > 0 && (
         <style id="footer-padding-style">{`#section-top { padding-bottom: ${footerHeight}px; } #section-top .content { min-height: calc(100vh - ${footerHeight}px); }`}</style>
       )}

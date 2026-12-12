@@ -12,3 +12,8 @@ export const FOOTER_NOTES: readonly string[] = [];
 // ('instagram' or 'linkedin'). An empty list shows none.
 //   { label: 'Instagram', href: 'https://www.instagram.com/name/', icon: 'instagram' }
 export const FOOTER_SOCIAL: readonly FooterSocial[] = [];
+
+// The box of the footer the page reserves below its content: 'border' is the footer's whole height,
+// with its padding and border; 'content' leaves them out, so the footer overlaps the end of the page
+// by its padding and border.
+export const FOOTER_RESERVE: 'border' | 'content' = 'border';
