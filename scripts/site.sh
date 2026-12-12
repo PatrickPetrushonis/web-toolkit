@@ -16,6 +16,7 @@ set -euo pipefail
 #   update PROJECT [--apply] [--allow-dirty]
 #                                       site_update.sh on one project
 #   scratch DIR                         copy the master config to DIR
+#   serve [PROJECT...] [--list]         site_serve.sh: npm run dev for each project with changes
 # drift, preflight and update also take --master-config DIR, which replaces
 # the toolkit's configs/base (a scratch copy, for example). Without PROJECT,
 # drift, preflight, verify and status visit every project. drift, preflight
@@ -45,6 +46,7 @@ declare -A COMMAND_FLAGS=(
     [preflight]="--master-config --skip-baseline"
     [verify]="--install"
     [update]="--master-config --apply --allow-dirty"
+    [serve]="--list"
     [scratch]=""
 )
 
@@ -62,7 +64,7 @@ parse_args() {
     local command_name="$1" arg
     shift
     ARG_MASTER="$MASTER_CONFIG"
-    ARG_SKIP_BASELINE=0; ARG_INSTALL=0; ARG_APPLY=0; ARG_ALLOW_DIRTY=0
+    ARG_SKIP_BASELINE=0; ARG_INSTALL=0; ARG_APPLY=0; ARG_ALLOW_DIRTY=0; ARG_LIST=0
     ARG_NAMES=()
     while (( $# > 0 )); do
         arg="$1"
@@ -78,6 +80,7 @@ parse_args() {
                 --install)       ARG_INSTALL=1 ;;
                 --apply)         ARG_APPLY=1 ;;
                 --allow-dirty)   ARG_ALLOW_DIRTY=1 ;;
+                --list)          ARG_LIST=1 ;;
             esac
         else
             ARG_NAMES+=("$arg")
@@ -294,6 +297,21 @@ cmd_update() {
     "$UPDATE_SH" "${args[@]}"
 }
 
+# Starts site_serve.sh for the projects named, or for every project when none is named; --list only prints
+# which projects qualify. site_serve.sh runs in place of this script, so Ctrl-C reaches it.
+cmd_serve() {
+    local args=()
+    require_script "$SERVE_SH"
+    select_projects
+    if (( ARG_LIST )); then
+        args+=(--list)
+    fi
+    if (( ${#ARG_NAMES[@]} > 0 )); then
+        args+=("${SELECTED[@]}")
+    fi
+    exec "$SERVE_SH" "${args[@]+"${args[@]}"}"
+}
+
 # Copies the master config to the directory named by the one positional word.
 # An existing path is never overwritten.
 cmd_scratch() {
@@ -319,7 +337,7 @@ case "$COMMAND_NAME" in
         parse_args projects "$@"
         (( ${#ARG_NAMES[@]} == 0 )) || die "'projects' takes no arguments (see: site.sh help)"
         cmd_projects ;;
-    status|drift|preflight|verify|update|scratch)
+    status|drift|preflight|verify|update|serve|scratch)
         not_root "$COMMAND_NAME"
         parse_args "$COMMAND_NAME" "$@"
         "cmd_${COMMAND_NAME}" ;;

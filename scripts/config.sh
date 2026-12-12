@@ -16,6 +16,7 @@ INIT_SH="${SCRIPTS_DIR}/site_init.sh"
 UPDATE_SH="${SCRIPTS_DIR}/site_update.sh"
 PREFLIGHT_SH="${SCRIPTS_DIR}/site_preflight.sh"
 VERIFY_SH="${SCRIPTS_DIR}/site_verify.sh"
+SERVE_SH="${SCRIPTS_DIR}/site_serve.sh"
 
 # The projects the commands visit, in this order, and the one profile each
 # is managed under. A project belongs to exactly one profile.

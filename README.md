@@ -379,9 +379,10 @@ project or all of them. It reads `scripts/config.sh` for the projects,
 the one profile each is managed under, and the paths it uses, so it
 needs neither `--master-config` nor `--profile`. Its commands are
 `projects`, `status`, `drift` (an `site_update.sh` dry run), `preflight`,
-`verify`, `update` and `scratch` (a copy of the master config to
-try a profile change on); each prints one summary line per project
-and saves the full output under `logs/site/`. `site.sh help` lists
+`verify`, `update`, `serve` (`site_serve.sh`: `npm run dev` for each
+project with changes) and `scratch` (a copy of the master config to
+try a profile change on); `drift`, `preflight` and `verify` print one summary line per project
+and save the full output under `logs/site/`. `site.sh help` lists
 them.
 
 `site_update.sh`'s route parity check (comparing `App.tsx`'s routes against
@@ -685,6 +686,7 @@ is omitted below (dry run); add it to actually write anything.
 | Drift of every project | `./scripts/site.sh drift` |
 | Preflight of every project | `./scripts/site.sh preflight --skip-baseline` |
 | Verify one project | `./scripts/site.sh verify PROJECT` |
+| Start `npm run dev` for every project with changes | `./scripts/site.sh serve` (`--list` only prints them) |
 | Copy the master config to try a profile change | `./scripts/site.sh scratch /tmp/master`, then `./scripts/site.sh preflight --master-config /tmp/master` |
 | Re-sync a project and enforce one pack | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site --pack scroll` |
 | List shared-library candidates | `./scripts/shared_apply.sh --list` |
