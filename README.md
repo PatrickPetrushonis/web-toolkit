@@ -421,8 +421,10 @@ profile defines its packs in the `packs` field of its `manifest.json`:
 | `nav-styles` | `src/styles/components/_nav.scss` | `_nav-tokens.scss` | themed only |
 | `sections-styles` | `src/styles/components/_sections.scss` | `_sections-tokens.scss` | themed, cloudflare |
 | `page-layout` | `src/components/Layout.tsx` | `src/utils/layout.config.ts` | themed only |
+| `header-bar-styles` | `src/styles/components/_header-bar.scss` | `_header-bar-tokens.scss` | cloudflare, astro |
+| `theme-toggle-styles` | `src/styles/components/_theme-toggle.scss` | `_theme-toggle-tokens.scss` | cloudflare, astro |
 
-`vite-react` and `astro-static` define no pack.
+`vite-react` defines no pack.
 
 How a pack lets sites differ without a second copy:
 
