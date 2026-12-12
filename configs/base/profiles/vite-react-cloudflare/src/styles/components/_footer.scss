@@ -38,3 +38,46 @@
     }
   }
 }
+
+.social-icon__container {
+  height: auto;
+  line-height: $footer-height;
+  list-style: none;
+  margin: 0;
+  padding: 0 $space-sm;
+  width: auto;
+
+  .social-icon {
+    float: left;
+    padding: 0 16px 0 0;
+  }
+
+  .social-icon a {
+    color: tokens.$social-icon-color;
+    display: inline-flex;
+    vertical-align: middle;
+
+    &:hover,
+    &:focus-visible {
+      opacity: 0.75;
+    }
+  }
+
+  .social-icon svg {
+    fill: currentColor;
+    height: tokens.$social-icon-size;
+    width: tokens.$social-icon-size;
+  }
+
+  @include breakpoint($small-screen) {
+    line-height: 32px;
+    padding: 0;
+    text-align: center;
+
+    .social-icon {
+      display: inline-block;
+      float: none;
+      padding: 0 8px;
+    }
+  }
+}
