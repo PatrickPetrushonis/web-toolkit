@@ -24,7 +24,6 @@ import sys
 SECTION = '## 1.5 Pack adoption exceptions'
 SPACING = re.compile(r'^(?:margin|padding)(?:-[a-z-]+)?$|^(?:gap|row-gap|column-gap)$')
 CONTAINERS = ('@media', '@supports', '@layer', '@container', '@keyframes', '@-webkit-keyframes', '@-moz-keyframes')
-MAX_SHOWN = 40
 
 
 def squash(text):
@@ -169,7 +168,8 @@ def judge(before_text, after_text, exceptions):
     return refused, allowed, excepted
 
 
-def run(before_path, after_path, site, doc):
+# max_shown is the number of refused differences printed; 0 prints every one.
+def run(before_path, after_path, site, doc, max_shown=0):
     try:
         exceptions = load_exceptions(doc)
     except ValueError as exc:
@@ -181,10 +181,11 @@ def run(before_path, after_path, site, doc):
     if not (refused or allowed or excepted):
         print(f'SAME  {site}: compiled CSS has no difference ({note})')
         return 0
-    for diff in refused[:MAX_SHOWN]:
+    shown = refused[:max_shown] if max_shown else refused
+    for diff in shown:
         print('REFUSE  ' + show(*diff))
-    if len(refused) > MAX_SHOWN:
-        print(f'REFUSE  ... and {len(refused) - MAX_SHOWN} more')
+    if len(refused) > len(shown):
+        print(f'REFUSE  ... and {len(refused) - len(shown)} more')
     if refused:
         print(f'DIFF  {site}: {len(refused)} difference(s) outside margin, padding and gap and not listed in '
               f'"{SECTION}" of the profile doc ({note}); allowed {len(allowed)}, listed {len(excepted)}')
@@ -246,7 +247,19 @@ def self_test():
             got = run(paths['before.css'], paths['after.css'], 'fixture', os.path.join(tmp, 'missing.md'))
         print(f'{"PASS" if got == 0 else "FAIL"}  a missing doc lists nothing (exit {got})')
         fails += got != 0
-    print(f'\n{len(cases) + 2 - fails} of {len(cases) + 2} fixtures passed')
+        two = base.replace('red', 'blue').replace('width: 1px', 'width: 2px')
+        open(paths['before.css'], 'w').write(base)
+        open(paths['after.css'], 'w').write(two)
+        for limit, want_more in ((0, False), (1, True), (5, False)):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                run(paths['before.css'], paths['after.css'], 'fixture', None, limit)
+            text = buf.getvalue()
+            lines = [ln for ln in text.splitlines() if ln.startswith('REFUSE  ') and ' more' not in ln]
+            ok = ('... and 1 more' in text) == want_more and len(lines) == (1 if limit == 1 else 2)
+            print(f'{"PASS" if ok else "FAIL"}  max_shown {limit} prints the limit and the remainder line')
+            fails += not ok
+    print(f'\n{len(cases) + 5 - fails} of {len(cases) + 5} fixtures passed')
     return fails
 
 
@@ -256,13 +269,14 @@ def main():
     ap.add_argument('--after')
     ap.add_argument('--site', default='site')
     ap.add_argument('--doc')
+    ap.add_argument('--max-shown', type=int, default=0)
     ap.add_argument('--self-test', action='store_true')
     args = ap.parse_args()
     if args.self_test:
         sys.exit(1 if self_test() else 0)
     if not args.before or not args.after:
         ap.error('--before and --after are required')
-    sys.exit(run(args.before, args.after, args.site, args.doc))
+    sys.exit(run(args.before, args.after, args.site, args.doc, args.max_shown))
 
 
 if __name__ == '__main__':

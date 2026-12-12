@@ -11,12 +11,15 @@ source "${SCRIPT_DIR}/lib/common.sh"
 usage() {
     cat <<'USAGE'
 Usage: css_guard.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]...
+                    [--max-shown <n>]
 
   --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/).
   --profile <name>        Profile the update applies.
   --target <dir>         Existing project to assess. Never modified.
   --pack <name>          A pack the update enforces. Repeatable.
+  --max-shown <n>        Refused differences to print; 0 prints every one. Default: CSS_GUARD_MAX_SHOWN in
+                          config.sh (WEB_CSS_GUARD_MAX_SHOWN overrides it for one run).
 
 Needs the target's node_modules/.bin/sass (SASS_BIN names another) and
 src/styles/main.scss; without either, the check is skipped with a warning.
@@ -30,6 +33,7 @@ USAGE
 MASTER_CONFIG=""
 PROFILE=""
 TARGET_DIR=""
+MAX_SHOWN=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -41,10 +45,22 @@ while [[ $# -gt 0 ]]; do
             PROFILE="$2"; shift 2 ;;
         --pack)    add_pack "$2"; shift 2 ;;
         --target)  TARGET_DIR="$2"; shift 2 ;;
+        --max-shown) MAX_SHOWN="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac
 done
+
+# The limit: --max-shown, else CSS_GUARD_MAX_SHOWN from config.sh, read in a subshell so that its other
+# variables do not reach this script.
+if [[ -z "$MAX_SHOWN" ]]; then
+    MAX_SHOWN="$(SCRIPTS_DIR="$SCRIPT_DIR"; set +u; source "${SCRIPT_DIR}/config.sh"; printf '%s' "$CSS_GUARD_MAX_SHOWN")" \
+        || { echo "ERROR: cannot read CSS_GUARD_MAX_SHOWN from ${SCRIPT_DIR}/config.sh" >&2; exit 1; }
+fi
+if [[ ! "$MAX_SHOWN" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: the limit must be a whole number (0 prints every difference), got: ${MAX_SHOWN}" >&2
+    exit 1
+fi
 
 resolve_profile_dir
 [[ -d "$TARGET_DIR" ]] || { echo "ERROR: --target must be an existing directory" >&2; exit 1; }
@@ -98,7 +114,7 @@ for side in before after; do
     fi
 done
 
-GUARD_ARGS=(--before "${WORK}/before.css" --after "${WORK}/after.css" --site "$NAME")
+GUARD_ARGS=(--before "${WORK}/before.css" --after "${WORK}/after.css" --site "$NAME" --max-shown "$MAX_SHOWN")
 shopt -s nullglob
 DOCS=("${TARGET_DIR}"/docs/style_profile_*.md)
 shopt -u nullglob

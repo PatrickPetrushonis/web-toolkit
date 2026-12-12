@@ -11,6 +11,9 @@ MASTER_CONFIG="${WEB_MASTER_CONFIG:-${TOOLKIT_ROOT}/configs/base}"
 PROJECTS_DIR="${WEB_PROJECTS_DIR:-$(cd "${TOOLKIT_ROOT}/.." && pwd)}"
 # Full output of every per-project run, one file per project and command.
 OUT_DIR="${WEB_OUT_DIR:-${TOOLKIT_ROOT}/logs/site}"
+# How many refused differences css_guard.sh prints per project; 0 prints every one. WEB_CSS_GUARD_MAX_SHOWN
+# overrides it for one run, and css_guard.sh --max-shown overrides both.
+CSS_GUARD_MAX_SHOWN="${WEB_CSS_GUARD_MAX_SHOWN:-40}"
 
 INIT_SH="${SCRIPTS_DIR}/site_init.sh"
 UPDATE_SH="${SCRIPTS_DIR}/site_update.sh"
