@@ -63,7 +63,7 @@
   background-color: tokens.$toggle-color;
   display: block;
   height: 5px;
-  transition: $transition;
+  transition: tokens.$toggle-icon-transition;
   width: 100%;
 
   &:before,
@@ -83,9 +83,9 @@
 
 .nav__menu {
   display: none;
-  letter-spacing: 0.075em;
+  letter-spacing: tokens.$menu-letter-spacing;
   margin: 0;
-  text-transform: uppercase;
+  text-transform: tokens.$menu-text-transform;
 
   li {
     display: inline-block;
@@ -101,6 +101,7 @@
     li {
       display: block;
       margin: 0;
+      text-align: tokens.$menu-open-text-align;
     }
   }
 
