@@ -109,6 +109,17 @@ if (( ! DRY_RUN )); then
     fi
 fi
 
+# Applies the profile to a copy first and refuses a change to the compiled CSS beyond margin, padding and gap
+# (css_guard.sh). The guard's own run on the copy sets SITE_UPDATE_CSS_GUARD=off.
+if (( ! DRY_RUN )) && [[ "${SITE_UPDATE_CSS_GUARD:-on}" != "off" ]]; then
+    build_pack_args
+    if ! "${SCRIPT_DIR}/css_guard.sh" --master-config "$MASTER_CONFIG" --profile "$PROFILE" \
+        --target "$TARGET_DIR" "${PACK_ARGS[@]+"${PACK_ARGS[@]}"}"; then
+        log_error "refusing --apply: the compiled CSS would change beyond margin, padding and gap (see above)"
+        exit 1
+    fi
+fi
+
 log_info "enforcing parity against profile: $PROFILE_DIR"
 apply_master_config "$PROFILE_DIR" "$TARGET_DIR"
 DRIFTED=$((DRIFTED + APPLY_CHANGED_COUNT))

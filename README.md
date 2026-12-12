@@ -78,6 +78,8 @@ web/
     ├── site.sh
     ├── site_init.sh
     ├── site_update.sh
+    ├── css_guard.sh
+    ├── css_guard.py
     ├── site_convert.sh
     ├── site_verify.sh
     ├── site_preflight.sh
@@ -343,13 +345,14 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 | Script | Starting point | What it does |
 |---|---|---|
 | `site_init.sh` | Nothing, or a directory with no `package.json` | Scaffolds a new project via the chosen profile's `scaffold_command`, brings it into parity with that profile |
-| `site_update.sh` | An existing project | Re-enforces parity with the chosen profile, runs that profile's route parity check if `manifest.json` declares one |
+| `site_update.sh` | An existing project | Re-enforces parity with the chosen profile, runs that profile's route parity check if `manifest.json` declares one; with `--apply` it first runs `css_guard.sh` and refuses when the compiled CSS would change beyond margin, padding and gap |
 | `site_convert.sh` | A legacy gulp+nunjucks project | Inventories the legacy project for LLM-assisted conversion, then scaffolds via `site_init.sh` under the chosen profile |
 | `site_verify.sh` | An existing project; dependencies are installed first when `node_modules` is missing | Runs the target's `type-check` script (else `tsc -b`), `npm run build` and `npm run lint` in the target and reports PASS or FAIL for each, with source context for type errors; the completion check after `site_init.sh` or `site_update.sh` |
 | `legacy_inventory.sh` | A legacy gulp+nunjucks site | Read-only report of the site's git state, `package.json`, files, gulp tasks, templates, data and assets; with `--dump` it also writes the source files a port is written from |
 | `site.sh` | One or all of the projects named in `scripts/config.sh` | Runs `site_update.sh`, `site_preflight.sh` and `site_verify.sh` over them and prints one summary line per project; see below |
 | `site_serve.sh` | One or all of the projects named in `scripts/config.sh` | Starts `npm run dev` in each project with uncommitted, untracked or unpushed changes, or no upstream branch; `--list` prints which qualify and why and starts nothing; Ctrl-C stops every server it started; each server's output goes to `logs/dev/PROJECT.dev.log` |
 | `site_preflight.sh` | An existing project, before changing it | Applies `site_update.sh` to a temporary copy, verifies the copy before and after, and lists the files that would change; the real project is never written |
+| `css_guard.sh` | An existing project | Applies `site_update.sh --apply` to a temporary copy, compiles `src/styles/main.scss` before and after with the project's Sass, and fails on any difference outside margin, padding and gap that the project's `docs/style_profile_*.md` does not list under "## 1.5 Pack adoption exceptions" as `` `selector { property }` | reason ``; skipped when the project has no Sass or no `main.scss`; `site_update.sh --apply` runs it first |
 | `shared_apply.sh` | Existing projects | Applies one registered shared-library candidate to the toolkit and its sites: a change that makes a file identical in every site that carries it while each site keeps its own values. Refuses to write unless the candidate's gate passes for every site in scope and every target file is committed and unmodified |
 | `shared_audit.sh` | Every project in `scripts/config.sh` | Read-only audit, by phase, of what the projects hold in common; reads each project's committed `HEAD` and writes reports under `logs/shared/` |
 | `shell_audit.sh` | Every project | Read-only; groups the sites' shell files by kind and base name and reports how the variants differ; writes under `logs/shared/shell/` |
