@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { HEADER_NAV } from '../utils/nav.config';
 
 // One menu entry. kind 'anchor' links to an element of the home page, written '#id': on the home
-// page the click scrolls to it, and elsewhere the link loads '/#id'. kind 'page' is a route of the
+// page the click scrolls to it, and elsewhere the link opens '/#id'. kind 'page' is a route of the
 // site, reached by client-side navigation. kind 'external' is another site. button draws the
 // entry as a plain .button; primary draws it as a .button with the primary look of the
 // site's nav styles.
@@ -17,23 +16,20 @@ export interface NavItem {
   primary?: boolean;
 }
 
-// The header menu: a list that opens from a hamburger on narrow screens and a row on wide ones.
-// It renders nothing when HEADER_NAV is empty (utils/nav.config.ts). The open menu closes on
-// scroll and when an entry is chosen.
-export function Nav() {
-  const [open, setOpen] = useState(false);
-  const isHomePage = useLocation().pathname === '/';
+interface NavProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
 
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener('scroll', close, { passive: true });
-    return () => window.removeEventListener('scroll', close);
-  }, [open]);
+// The header menu: a list that opens from a hamburger on narrow screens and a row on wide ones.
+// It renders nothing when HEADER_NAV is empty (utils/nav.config.ts). Header holds the open
+// state, so a click on the logo closes the menu too; an entry closes it when chosen.
+export function Nav({ open, onOpenChange }: NavProps) {
+  const isHomePage = useLocation().pathname === '/';
 
   if (HEADER_NAV.length === 0) return null;
 
-  const closeMenu = () => setOpen(false);
+  const closeMenu = () => onOpenChange(false);
 
   const handleAnchorClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -53,15 +49,19 @@ export function Nav() {
         </Link>
       );
     }
-    if (item.kind === 'anchor' && isHomePage) {
-      return (
+    if (item.kind === 'anchor') {
+      return isHomePage ? (
         <a className={className} href={item.href} onClick={handleAnchorClick}>
           {item.label}
         </a>
+      ) : (
+        <Link className={className} to={`/${item.href}`} onClick={closeMenu}>
+          {item.label}
+        </Link>
       );
     }
     return (
-      <a className={className} href={item.kind === 'anchor' ? `/${item.href}` : item.href}>
+      <a className={className} href={item.href}>
         {item.label}
       </a>
     );
@@ -74,10 +74,10 @@ export function Nav() {
           className="nav__toggle-switch"
           type="checkbox"
           name="nav-toggle"
-          aria-label="Toggle the menu"
+          aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={open}
           checked={open}
-          onChange={(event) => setOpen(event.target.checked)}
+          onChange={(event) => onOpenChange(event.target.checked)}
         />
         <span className="nav__toggle-icon" />
       </div>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -12,13 +13,16 @@ import { ThemeToggle } from './ThemeToggle';
 // The logo scrolls to the top on the home page and links home elsewhere.
 // ThemeToggle renders only when THEME_TOGGLE is on (utils/theme.ts).
 // Nav renders the menu listed in HEADER_NAV (utils/nav.config.ts), and nothing for an empty list.
+// The logo closes an open menu.
 export function Header() {
   const slim = useScrolledPast(100);
+  const [menuOpen, setMenuOpen] = useState(false);
   const isHomePage = useLocation().pathname === '/';
 
   const handleLogoClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     scrollToTop();
+    setMenuOpen(false);
   };
 
   return (
@@ -33,13 +37,13 @@ export function Header() {
               {HEADER_LOGO_TEXT}
             </a>
           ) : (
-            <Link className="button" to="/">
+            <Link className="button" to="/" onClick={() => setMenuOpen(false)}>
               {HEADER_LOGO_TEXT}
             </Link>
           )}
         </div>
 
-        <Nav />
+        <Nav open={menuOpen} onOpenChange={setMenuOpen} />
 
         {THEME_TOGGLE && <ThemeToggle />}
       </div>

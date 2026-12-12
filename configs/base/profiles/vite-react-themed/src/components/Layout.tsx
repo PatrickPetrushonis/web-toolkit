@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -19,19 +19,22 @@ export function Layout({ pagename, children }: LayoutProps) {
   const { pathname, hash } = useLocation();
   const previousPath = useRef<string | null>(null);
 
-  // A new page opens at its top. When the address names an element (/#id), the page scrolls to it
-  // after a short delay, so the element exists. The first render without a hash keeps the
-  // browser's position.
-  useEffect(() => {
-    const changed = previousPath.current !== null && previousPath.current !== pathname;
+  // A new page opens at its top before it paints. The first render keeps the browser's position.
+  useLayoutEffect(() => {
+    if (previousPath.current !== null && previousPath.current !== pathname) window.scrollTo(0, 0);
     previousPath.current = pathname;
-    if (hash) {
-      const timer = window.setTimeout(() => {
-        document.getElementById(hash.slice(1))?.scrollIntoView();
-      }, 100);
-      return () => window.clearTimeout(timer);
-    }
-    if (changed) window.scrollTo(0, 0);
+  }, [pathname]);
+
+  // When the address names an element (/#id), the page scrolls to it after a short delay, so the
+  // element exists. The scroll is smooth unless the visitor asks for reduced motion.
+  useEffect(() => {
+    if (!hash) return;
+    const timer = window.setTimeout(() => {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const target = document.getElementById(hash.slice(1));
+      target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+    }, 100);
+    return () => window.clearTimeout(timer);
   }, [pathname, hash]);
 
   useEffect(() => {
