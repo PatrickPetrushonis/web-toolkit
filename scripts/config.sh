@@ -54,7 +54,7 @@ declare -A PROJECT_PACKS=(
     [nine-lives-ikigai]="theme layout footer scroll header footer-styles header-styles nav-styles page-layout"
     [pat.wil.pet]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout"
     [health-protocol]="theme section layout footer scroll footer-styles buttons-styles header-bar-styles theme-toggle-styles"
-    [patrick-petrushonis]="header-bar-styles theme-toggle-styles"
+    [patrick-petrushonis]="header-bar-styles theme-toggle-styles footer footer-styles"
 )
 
 # Sets PACK_ARGS to "--pack NAME" for each pack of project $1.
