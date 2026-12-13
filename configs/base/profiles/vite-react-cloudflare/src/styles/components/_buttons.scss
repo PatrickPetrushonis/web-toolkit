@@ -8,11 +8,11 @@
   box-shadow: tokens.$box-shadow;
   color: color(gray, light);
   display: inline-block;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 16px;
   margin: $space-md 0;
   min-width: 80px;
-  padding: $space-sm;
+  padding: $space-sm $space-md;
   text-align: center;
   text-decoration: none;
   text-shadow: tokens.$text-shadow;
@@ -24,6 +24,10 @@
     box-shadow: tokens.$hover-box-shadow;
     text-decoration: none;
     text-shadow: tokens.$hover-text-shadow;
+  }
+
+  @include breakpoint($small-screen) {
+    font-size: 16px;
   }
 }
 
