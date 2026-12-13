@@ -124,6 +124,14 @@
         "src/styles/components/_nav-tokens.scss"
       ]
     },
+    "theme-toggle-styles": {
+      "files": [
+        "src/styles/components/_theme-toggle.scss"
+      ],
+      "seed": [
+        "src/styles/components/_theme-toggle-tokens.scss"
+      ]
+    },
     "sections-styles": {
       "files": [
         "src/styles/components/_sections.scss"

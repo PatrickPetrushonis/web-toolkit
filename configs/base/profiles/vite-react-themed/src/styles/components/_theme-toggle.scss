@@ -1,0 +1,57 @@
+@use '../utilities' as *;
+@use 'theme-toggle-tokens' as tokens;
+
+// Sits in .header-controls and floats right. 42px tall with $space-sm vertical
+// margins makes a 64px row; the bar adds the 1px border. tokens.$margin is the
+// margin below tokens.$screen; from tokens.$screen up the right margin is
+// tokens.$wide-margin-right. .header-container--slim (set by the header component)
+// uses tokens.$slim-margin-block for the vertical margins from tokens.$screen up.
+// [data-theme] on <html> (the inline theme script and the toggle component)
+// selects which icon shows.
+.theme-toggle {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: tokens.$color;
+  cursor: pointer;
+  display: flex;
+  float: right;
+  height: 42px;
+  justify-content: center;
+  margin: tokens.$margin;
+  padding: 0;
+  transition: $transition;
+  width: 42px;
+
+  &:hover { background-color: tokens.$hover-background-color; }
+
+  @include breakpoint(tokens.$screen) {
+    margin-right: tokens.$wide-margin-right;
+  }
+}
+
+.header-container--slim .theme-toggle {
+  @include breakpoint(tokens.$screen) {
+    margin-bottom: tokens.$slim-margin-block;
+    margin-top: tokens.$slim-margin-block;
+  }
+}
+
+.theme-toggle__icon {
+  fill: none;
+  height: 20px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  width: 20px;
+}
+
+// The icon shows the theme a click switches to: moon in light, sun in dark.
+.theme-toggle__icon--sun { display: none; }
+
+:root[data-theme='dark'] {
+  .theme-toggle__icon--moon { display: none; }
+  .theme-toggle__icon--sun { display: block; }
+}
