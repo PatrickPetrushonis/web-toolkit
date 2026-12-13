@@ -5,14 +5,12 @@ import { HEADER_NAV } from '../utils/nav.config';
 
 // One menu entry. kind 'anchor' links to an element of the home page, written '#id': on the home
 // page the click scrolls to it, and elsewhere the link opens '/#id'. kind 'page' is a route of the
-// site, reached by client-side navigation. kind 'external' is another site. button draws the
-// entry as a plain .button; primary draws it as a .button with the primary look of the
-// site's nav styles.
+// site, reached by client-side navigation. kind 'external' is another site. Every entry is a
+// .button; primary adds .nav__primary, the primary look of the site's nav styles.
 export interface NavItem {
   kind: 'anchor' | 'page' | 'external';
   label: string;
   href: string;
-  button?: boolean;
   primary?: boolean;
 }
 
@@ -41,7 +39,7 @@ export function Nav({ open, onOpenChange }: NavProps) {
   };
 
   const renderItem = (item: NavItem) => {
-    const className = item.primary ? 'button nav__primary' : item.button ? 'button' : 'nav__link';
+    const className = item.primary ? 'button nav__primary' : 'button';
     if (item.kind === 'page') {
       return (
         <Link className={className} to={item.href} onClick={closeMenu}>
