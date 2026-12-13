@@ -22,12 +22,52 @@
     background-color: tokens.$hover-background-color;
     border: tokens.$hover-border;
     box-shadow: tokens.$hover-box-shadow;
+    color: tokens.$hover-color;
     text-decoration: none;
     text-shadow: tokens.$hover-text-shadow;
   }
 
   @include breakpoint($small-screen) {
     font-size: 16px;
+  }
+}
+
+// Variants of .button, each a set of tokens: a token left null leaves its declaration out, so a
+// site that sets none keeps the base look. Each rule follows .button, so it wins over it by load
+// order. The header menu's primary entry and the header logo take .button--primary.
+.button--primary {
+  background-color: tokens.$primary-background-color;
+  border-color: tokens.$primary-border-color;
+  color: tokens.$primary-color;
+
+  &:hover {
+    background-color: tokens.$primary-hover-background-color;
+    border-color: tokens.$primary-hover-border-color;
+    color: tokens.$primary-hover-color;
+  }
+}
+
+.button--secondary {
+  background-color: tokens.$secondary-background-color;
+  border-color: tokens.$secondary-border-color;
+  color: tokens.$secondary-color;
+
+  &:hover {
+    background-color: tokens.$secondary-hover-background-color;
+    border-color: tokens.$secondary-hover-border-color;
+    color: tokens.$secondary-hover-color;
+  }
+}
+
+.button--gray {
+  background-color: tokens.$gray-background-color;
+  border-color: tokens.$gray-border-color;
+  color: tokens.$gray-color;
+
+  &:hover {
+    background-color: tokens.$gray-hover-background-color;
+    border-color: tokens.$gray-hover-border-color;
+    color: tokens.$gray-hover-color;
   }
 }
 

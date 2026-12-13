@@ -114,27 +114,14 @@
 
 // An entry that is not primary: a .button in the look of the entry tokens. A token left null
 // leaves its declaration out, so the entry keeps the site's .button. The rules win over the
-// button's own hover by specificity.
-.nav__menu .button:not(.nav__primary) {
+// button's own hover by specificity. A primary entry is .button--primary (Nav.tsx), the primary
+// variant of the site's button styles.
+.nav__menu .button:not(.button--primary) {
   background-color: tokens.$entry-background-color;
   border-color: tokens.$entry-border-color;
 
   &:hover {
     background-color: tokens.$entry-hover-background-color;
     border-color: tokens.$entry-hover-border-color;
-  }
-}
-
-// A primary entry (Nav.tsx adds .nav__primary to its .button). A token left null leaves its
-// declaration out.
-.nav__menu .nav__primary {
-  background-color: tokens.$primary-background-color;
-  border: tokens.$primary-border;
-  color: tokens.$primary-color;
-
-  &:hover {
-    background-color: tokens.$primary-hover-background-color;
-    border-color: tokens.$primary-hover-border-color;
-    color: tokens.$primary-hover-color;
   }
 }

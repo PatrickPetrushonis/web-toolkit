@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { useScrolledPast } from '../hooks/useScrolledPast';
-import { HEADER_LOGO_TEXT } from '../utils/header.config';
+import { HEADER_LOGO_CLASS, HEADER_LOGO_TEXT } from '../utils/header.config';
 import { scrollToTop } from '../utils/scrollToTop';
 import { THEME_TOGGLE } from '../utils/theme';
 import { Nav } from './Nav';
@@ -33,11 +33,11 @@ export function Header() {
       <div className="header-controls">
         <div className="header-logo">
           {isHomePage ? (
-            <a className="button" href="#section-top" onClick={handleLogoClick}>
+            <a className={HEADER_LOGO_CLASS} href="#section-top" onClick={handleLogoClick}>
               {HEADER_LOGO_TEXT}
             </a>
           ) : (
-            <Link className="button" to="/" onClick={() => setMenuOpen(false)}>
+            <Link className={HEADER_LOGO_CLASS} to="/" onClick={() => setMenuOpen(false)}>
               {HEADER_LOGO_TEXT}
             </Link>
           )}
