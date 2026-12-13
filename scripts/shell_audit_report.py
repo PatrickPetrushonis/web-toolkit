@@ -101,7 +101,7 @@ SCSS_VALUE_MASK = re.compile(
     "(" + COLOR_PART + "|" + SQ + "|" + DQ + r"|(?<![\w$#-])\d*\.?\d+[a-z%]*" + ")"
 )
 
-TOKEN_NAMES = ("footer-height", "header-height", "return-top-offset", "section-top", "font-family")
+TOKEN_NAMES = ("footer-height", "header-height", "button-return-top", "section-top", "font-family")
 TOKEN_PATTERNS = (re.compile(r"^space-[\w-]+$"), re.compile(r"^[\w-]+-screen$"))
 TOKEN_DECL = re.compile(r"^\s*\$([\w-]+)\s*:\s*(.+?)\s*;", re.M)
 MIXINS_WANTED = ("lift-on-hover",)
