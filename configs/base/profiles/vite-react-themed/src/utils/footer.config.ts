@@ -9,7 +9,7 @@ export const FOOTER_LINE_TWO = 'All rights reserved.';
 export const FOOTER_NOTES: readonly string[] = [];
 
 // Social links shown as icons above the notes. Each has a label, an href and an icon
-// ('instagram' or 'linkedin'). An empty list shows none.
+// ('facebook', 'instagram', 'linkedin', 'reddit', 'twitter' or 'youtube'). An empty list shows none.
 //   { label: 'Instagram', href: 'https://www.instagram.com/name/', icon: 'instagram' }
 export const FOOTER_SOCIAL: readonly FooterSocial[] = [];
 
