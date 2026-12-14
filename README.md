@@ -435,7 +435,7 @@ profile defines its packs in the `packs` field of its `manifest.json`:
 | `footer` | `src/components/Footer.tsx`, `src/components/Footer.astro` | `src/utils/footer.config.ts` | themed, cloudflare, astro |
 | `header` | `src/components/Header.tsx`, `src/components/Nav.tsx` | `src/utils/header.config.ts`, `src/utils/nav.config.ts` | themed only |
 | `footer-styles` | `src/styles/components/_footer.scss` | `_footer-tokens.scss` | themed, cloudflare, astro |
-| `buttons-styles` | `src/styles/components/_buttons.scss` | `_buttons-tokens.scss` | themed, cloudflare |
+| `buttons-styles` | `src/styles/components/_buttons.scss` | `_buttons-tokens.scss` | themed, cloudflare, astro |
 | `header-styles` | `src/styles/components/_header.scss` | `_header-tokens.scss` | themed, cloudflare |
 | `nav-styles` | `src/styles/components/_nav.scss` | `_nav-tokens.scss` | themed only |
 | `sections-styles` | `src/styles/components/_sections.scss` | `_sections-tokens.scss` | themed, cloudflare |
