@@ -54,12 +54,12 @@ declare -A PROJECT_PROFILE=(
 # project. A project that is absent here takes no pack.
 declare -A PROJECT_PACKS=(
     [alumni]="theme scroll buttons-styles"
-    [eidetus]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout theme-toggle-styles"
-    [petlia]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout theme-toggle-styles"
+    [eidetus]="theme section layout footer scroll header footer-styles buttons-styles header-styles nav-styles sections-styles page-layout theme-toggle-styles"
+    [petlia]="theme section layout footer scroll header footer-styles buttons-styles header-styles nav-styles sections-styles page-layout theme-toggle-styles"
     [play-eidetus]="theme layout footer scroll header footer-styles buttons-styles header-styles nav-styles page-layout theme-toggle-styles"
     [expletive-studios]="theme layout footer scroll header footer-styles buttons-styles header-styles nav-styles page-layout theme-toggle-styles"
     [nine-lives-ikigai]="theme layout footer scroll header footer-styles header-styles nav-styles page-layout theme-toggle-styles"
-    [pat.wil.pet]="theme section layout footer scroll header footer-styles buttons-styles header-styles sections-styles page-layout theme-toggle-styles"
+    [pat.wil.pet]="theme section layout footer scroll header footer-styles buttons-styles header-styles nav-styles sections-styles page-layout theme-toggle-styles"
     [health-protocol]="theme section layout footer scroll footer-styles buttons-styles header-bar-styles theme-toggle-styles"
     [patrick-petrushonis]="header-bar-styles theme-toggle-styles footer footer-styles buttons-styles"
 )
