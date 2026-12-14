@@ -696,6 +696,40 @@ check_review_patterns() {
     return 0
 }
 
+# Read-only. Runs pack_check.py variables for the selected packs: a Sass variable that the packs' stylesheets use and that
+# neither the stylesheet nor the profile's utilities define must be defined in the target's src/styles/utilities. Sets
+# PACK_VARS_MISSING_COUNT (variables not defined) and PACK_VARS_CHECKED_COUNT (stylesheets read). A run with no pack, or
+# without python3, checks nothing.
+check_pack_variables() {
+    local profile_dir="$1" target_dir="$2" pack line rc=0 out
+    local -a pack_args=()
+    PACK_VARS_MISSING_COUNT=0
+    PACK_VARS_CHECKED_COUNT=0
+    (( ${#SELECTED_PACKS[@]} > 0 )) || return 0
+    if ! command -v python3 >/dev/null 2>&1; then
+        log_warn "pack variable check skipped: python3 not found"
+        return 0
+    fi
+    for pack in "${SELECTED_PACKS[@]}"; do
+        pack_args+=(--pack "$pack")
+    done
+    out="$(python3 -I "${SCRIPT_DIR}/pack_check.py" variables --profile-dir "$profile_dir" --target "$target_dir" "${pack_args[@]}")" || rc=$?
+    if (( rc > 1 )); then
+        log_error "pack variable check failed (exit ${rc}): ${out}"
+        exit 1
+    fi
+    while IFS= read -r line; do
+        case "$line" in
+            MISSING*) log_warn "pack variable ${line#MISSING }"; PACK_VARS_MISSING_COUNT=$((PACK_VARS_MISSING_COUNT+1)) ;;
+            CHECKED*) PACK_VARS_CHECKED_COUNT="${line#CHECKED }" ;;
+        esac
+    done <<< "$out"
+    if (( PACK_VARS_MISSING_COUNT == 0 )); then
+        log_info "pack variables defined: ${PACK_VARS_CHECKED_COUNT} stylesheets"
+    fi
+    return 0
+}
+
 # Compares the target's default branch with the manifest's "deploy_branch"
 # (the branch the profile's workflow triggers on). Default branch is
 # origin/HEAD, else the checked-out branch. Skipped, with a log line, when

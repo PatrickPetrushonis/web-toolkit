@@ -20,6 +20,7 @@ UPDATE_SH="${SCRIPTS_DIR}/site_update.sh"
 PREFLIGHT_SH="${SCRIPTS_DIR}/site_preflight.sh"
 VERIFY_SH="${SCRIPTS_DIR}/site_verify.sh"
 SERVE_SH="${SCRIPTS_DIR}/site_serve.sh"
+PACK_CHECK_PY="${SCRIPTS_DIR}/pack_check.py"
 
 # The projects the commands visit, in this order, and the one profile each
 # is managed under. A project belongs to exactly one profile.

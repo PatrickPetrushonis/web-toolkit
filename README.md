@@ -95,6 +95,7 @@ web/
     ├── shared_audit_files.py
     ├── shell_audit.sh
     ├── shell_audit_report.py
+    ├── pack_check.py
     ├── astro_inventory.sh
     ├── astro_inventory_report.py
     ├── astro_css_check.sh
@@ -356,6 +357,7 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 | `shared_apply.sh` | Existing projects | Applies one registered shared-library candidate to the toolkit and its sites: a change that makes a file identical in every site that carries it while each site keeps its own values. Refuses to write unless the candidate's gate passes for every site in scope and every target file is committed and unmodified |
 | `shared_audit.sh` | Every project in `scripts/config.sh` | Read-only audit, by phase, of what the projects hold in common; reads each project's committed `HEAD` and writes reports under `logs/shared/` |
 | `shell_audit.sh` | Every project | Read-only; groups the sites' shell files by kind and base name and reports how the variants differ; writes under `logs/shared/shell/` |
+| `pack_check.py` | A profile's packs and a project | Read-only; `variables` lists the Sass variables a pack's stylesheets use that the project's utilities do not define (`site_update.sh` runs it for the packs a project adopts and counts each as drift); `profiles` lists pack files that differ between profiles and `tokens` the tokens a pack reads that its seed lacks (`site.sh packs` runs both); writes nothing |
 | `astro_inventory.sh` | The `astro-static` project | Read-only inventory of the project against the profiles; writes under `logs/shared/astro/` |
 | `astro_css_check.sh` | The `astro-static` project | `record` hashes the CSS the project builds; `compare` checks a later build against that record |
 
@@ -380,7 +382,7 @@ the one profile each is managed under, and the paths it uses, so it
 needs neither `--master-config` nor `--profile`. Its commands are
 `projects`, `status`, `drift` (an `site_update.sh` dry run), `preflight`,
 `verify`, `update`, `serve` (`site_serve.sh`: `npm run dev` for each
-project with changes) and `scratch` (a copy of the master config to
+project with changes), `packs` (`pack_check.py profiles`) and `scratch` (a copy of the master config to
 try a profile change on); `drift`, `preflight` and `verify` print one summary line per project
 and save the full output under `logs/site/`. `site.sh help` lists
 them.
@@ -459,6 +461,7 @@ How a pack lets sites differ without a second copy:
   them. The `nav-styles` pack styles the menu of the `header` pack's
   `Nav.tsx`; a project lists it only when `nav.config.ts` names menu
   entries.
+- **Variables.** A style pack reads Sass variables that the project's `src/styles/utilities/_variables.scss` defines (`$button-return-top`, `$header-container`, `$header-height-mobile`, the spacing and breakpoint tokens). `site_update.sh` runs `pack_check.py variables` for the packs it enforces and counts each variable the project does not define as drift.
 - **Adoption never changes a page.** A candidate moves a project onto a
   pack only when the project's file equals the pack's copy apart from the
   values the seed holds, and, for style packs, when the project's compiled
@@ -492,6 +495,7 @@ committed separately.
 |---|---|---|
 | `shared_audit.sh PHASE` | Each project's committed `HEAD` | `logs/shared/` |
 | `shell_audit.sh` | Each project's committed `HEAD` | `logs/shared/shell/` |
+| `pack_check.py profiles\|tokens\|variables` | The profiles' manifests and pack files, and a project's utilities | The terminal only |
 | `astro_inventory.sh [PROJECT]` | The `astro-static` project's committed `HEAD` and the profiles | `logs/shared/astro/` |
 | `astro_css_check.sh record\|compare [PROJECT]` | The CSS the project builds | A record of CSS hashes |
 

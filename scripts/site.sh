@@ -17,7 +17,8 @@ set -euo pipefail
 #                                       site_update.sh on one project
 #   scratch DIR                         copy the master config to DIR
 #   serve [PROJECT...] [--list]         site_serve.sh: npm run dev for each project with changes
-# drift, preflight and update also take --master-config DIR, which replaces
+#   packs [--master-config DIR]         pack_check.py: pack files that differ between profiles, tokens a seed lacks
+# drift, preflight, packs and update also take --master-config DIR, which replaces
 # the toolkit's configs/base (a scratch copy, for example). Without PROJECT,
 # drift, preflight, verify and status visit every project. drift, preflight
 # and verify write each run's full output to logs/site/PROJECT.COMMAND.txt.
@@ -47,6 +48,7 @@ declare -A COMMAND_FLAGS=(
     [verify]="--install"
     [update]="--master-config --apply --allow-dirty"
     [serve]="--list"
+    [packs]="--master-config"
     [scratch]=""
 )
 
@@ -312,6 +314,18 @@ cmd_serve() {
     exec "$SERVE_SH" "${args[@]+"${args[@]}"}"
 }
 
+# Lists the pack files that two profiles hold in different versions and the tokens a pack reads that its seed does not
+# define (pack_check.py profiles, then tokens); exits 1 when either finds one.
+cmd_packs() {
+    local rc=0
+    require python3
+    (( ${#ARG_NAMES[@]} == 0 )) || die "'packs' takes no PROJECT (see: site.sh help)"
+    require_master
+    python3 -I "$PACK_CHECK_PY" profiles --master-config "$ARG_MASTER" || rc=1
+    python3 -I "$PACK_CHECK_PY" tokens --master-config "$ARG_MASTER" || rc=1
+    exit "$rc"
+}
+
 # Copies the master config to the directory named by the one positional word.
 # An existing path is never overwritten.
 cmd_scratch() {
@@ -337,7 +351,7 @@ case "$COMMAND_NAME" in
         parse_args projects "$@"
         (( ${#ARG_NAMES[@]} == 0 )) || die "'projects' takes no arguments (see: site.sh help)"
         cmd_projects ;;
-    status|drift|preflight|verify|update|serve|scratch)
+    status|drift|preflight|verify|update|serve|packs|scratch)
         not_root "$COMMAND_NAME"
         parse_args "$COMMAND_NAME" "$@"
         "cmd_${COMMAND_NAME}" ;;
