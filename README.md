@@ -638,8 +638,8 @@ repeated here.
   Operational facts for the Worker, D1 and Access setup are in
   `cloudflare_runbook.md`.
 - **Route parity check:** none.
-- **Packs:** nine, the themed profile's twelve without `header`, `nav-styles` and
-  `page-layout` (see Packs).
+- **Packs:** eleven (see Packs): the themed profile's thirteen without `header`, `nav-styles` and
+  `page-layout`, plus `header-bar-styles`.
 
 ## vite-react-themed: baseline
 
@@ -653,9 +653,9 @@ The `vite-react` baseline plus the shared SCSS library of the base site
   `src/styles/base/_app-root.scss`, `_base.scss`, `_grid.scss`. Each was
   copied from the base site's file, except `_app-root.scss`, which exists
   only in React sites and was copied from `pat.wil.pet`.
-- **Packs:** twelve (see Packs): the `theme`, `scroll`, `section`, `layout`,
+- **Packs:** thirteen (see Packs): the `theme`, `scroll`, `section`, `layout`,
   `footer`, `header` and `page-layout` components and hooks, and the
-  `footer`, `buttons`, `header`, `nav` and `sections` style partials.
+  `footer`, `buttons`, `header`, `nav`, `theme-toggle` and `sections` style partials.
 - **Not in the profile:** `src/styles/utilities/_variables.scss`,
   `src/styles/main.scss`, the `components/` partials that are not packs
   and the site's `docs/style_profile_<site>.md`. They are the site's own
