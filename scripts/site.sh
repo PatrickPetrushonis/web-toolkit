@@ -18,6 +18,8 @@ set -euo pipefail
 #   scratch DIR                         copy the master config to DIR
 #   serve [PROJECT...] [--list]         site_serve.sh: npm run dev for each project with changes
 #   packs [--master-config DIR]         pack_check.py: pack files that differ between profiles, tokens a seed lacks
+#   inspect PROJECT...                  site_inspect.sh: read-only inventory report of each project
+#   csscheck record|compare PROJECT     site_css_check.sh: hash the CSS a build emits, then compare a later build
 # drift, preflight, packs and update also take --master-config DIR, which replaces
 # the toolkit's configs/base (a scratch copy, for example). Without PROJECT,
 # drift, preflight, verify and status visit every project. drift, preflight
@@ -49,6 +51,8 @@ declare -A COMMAND_FLAGS=(
     [update]="--master-config --apply --allow-dirty"
     [serve]="--list"
     [packs]="--master-config"
+    [inspect]=""
+    [csscheck]=""
     [scratch]=""
 )
 
@@ -314,6 +318,36 @@ cmd_serve() {
     exec "$SERVE_SH" "${args[@]+"${args[@]}"}"
 }
 
+# Runs site_inspect.sh for each project named; the report and the file list go to logs/shared/inspect/.
+cmd_inspect() {
+    local name
+    require_script "$INSPECT_SH"
+    (( ${#ARG_NAMES[@]} >= 1 )) || die "'inspect' takes one or more PROJECT (see: site.sh projects)"
+    select_projects
+    for name in "${SELECTED[@]}"; do
+        locate_project "$name" || { count_failure; continue; }
+        "$INSPECT_SH" "$name" || count_failure
+    done
+    if (( FAILED > 0 )); then
+        echo "${FAILED} of ${#SELECTED[@]} failed"
+        exit 1
+    fi
+}
+
+# Runs site_css_check.sh with the mode and the one project named, with its output on the terminal. record builds the
+# project and stores the hashes of its CSS; compare builds again and reports any difference.
+cmd_csscheck() {
+    local mode
+    require_script "$CSS_CHECK_SH"
+    (( ${#ARG_NAMES[@]} == 2 )) || die "'csscheck' takes record|compare and one PROJECT (see: site.sh help)"
+    mode="${ARG_NAMES[0]}"
+    [[ "$mode" == record || "$mode" == compare ]] || die "'csscheck' takes record or compare, not '${mode}'"
+    ARG_NAMES=("${ARG_NAMES[1]}")
+    select_projects
+    locate_project "${SELECTED[0]}" || exit 1
+    exec "$CSS_CHECK_SH" "$mode" "${SELECTED[0]}"
+}
+
 # Lists the pack files that two profiles hold in different versions and the tokens a pack reads that its seed does not
 # define (pack_check.py profiles, then tokens); exits 1 when either finds one.
 cmd_packs() {
@@ -351,7 +385,7 @@ case "$COMMAND_NAME" in
         parse_args projects "$@"
         (( ${#ARG_NAMES[@]} == 0 )) || die "'projects' takes no arguments (see: site.sh help)"
         cmd_projects ;;
-    status|drift|preflight|verify|update|serve|packs|scratch)
+    status|drift|preflight|verify|update|serve|packs|inspect|csscheck|scratch)
         not_root "$COMMAND_NAME"
         parse_args "$COMMAND_NAME" "$@"
         "cmd_${COMMAND_NAME}" ;;

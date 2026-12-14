@@ -96,9 +96,9 @@ web/
     ├── shell_audit.sh
     ├── shell_audit_report.py
     ├── pack_check.py
-    ├── astro_inventory.sh
-    ├── astro_inventory_report.py
-    ├── astro_css_check.sh
+    ├── site_inspect.sh
+    ├── site_inspect_report.py
+    ├── site_css_check.sh
     ├── config.sh
     └── lib/
         └── common.sh
@@ -358,8 +358,8 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 | `shared_audit.sh` | Every project in `scripts/config.sh` | Read-only audit, by phase, of what the projects hold in common; reads each project's committed `HEAD` and writes reports under `logs/shared/` |
 | `shell_audit.sh` | Every project | Read-only; groups the sites' shell files by kind and base name and reports how the variants differ; writes under `logs/shared/shell/` |
 | `pack_check.py` | A profile's packs and a project | Read-only; `variables` lists the Sass variables a pack's stylesheets use that the project's utilities do not define (`site_update.sh` runs it for the packs a project adopts and counts each as drift); `profiles` lists pack files that differ between profiles and `tokens` the tokens a pack reads that its seed lacks (`site.sh packs` runs both); writes nothing |
-| `astro_inventory.sh` | The `astro-static` project | Read-only inventory of the project against the profiles; writes under `logs/shared/astro/` |
-| `astro_css_check.sh` | The `astro-static` project | `record` hashes the CSS the project builds; `compare` checks a later build against that record |
+| `site_inspect.sh` | One project, any profile | Read-only inventory of the project's committed `HEAD` against the profiles; writes `<project>_inventory.md` and `<project>_files.tsv` under `logs/shared/inspect/` |
+| `site_css_check.sh` | One project, any profile, with `node_modules` | `record` builds the project and hashes the CSS it emits; `compare` builds again and checks the hashes against that record, under `logs/shared/css/` |
 
 `site_init.sh`, `site_update.sh` and `site_convert.sh` require both `--master-config`
 (the profiles root) and `--profile` (which one), and default to a
@@ -382,7 +382,9 @@ the one profile each is managed under, and the paths it uses, so it
 needs neither `--master-config` nor `--profile`. Its commands are
 `projects`, `status`, `drift` (an `site_update.sh` dry run), `preflight`,
 `verify`, `update`, `serve` (`site_serve.sh`: `npm run dev` for each
-project with changes), `packs` (`pack_check.py profiles`) and `scratch` (a copy of the master config to
+project with changes), `packs` (`pack_check.py profiles` and `tokens`), `inspect` (`site_inspect.sh`: a read-only
+inventory of a project), `csscheck` (`site_css_check.sh`: the hashes of the CSS a build
+emits) and `scratch` (a copy of the master config to
 try a profile change on); `drift`, `preflight` and `verify` print one summary line per project
 and save the full output under `logs/site/`. `site.sh help` lists
 them.
@@ -496,8 +498,8 @@ committed separately.
 | `shared_audit.sh PHASE` | Each project's committed `HEAD` | `logs/shared/` |
 | `shell_audit.sh` | Each project's committed `HEAD` | `logs/shared/shell/` |
 | `pack_check.py profiles\|tokens\|variables` | The profiles' manifests and pack files, and a project's utilities | The terminal only |
-| `astro_inventory.sh [PROJECT]` | The `astro-static` project's committed `HEAD` and the profiles | `logs/shared/astro/` |
-| `astro_css_check.sh record\|compare [PROJECT]` | The CSS the project builds | A record of CSS hashes |
+| `site_inspect.sh PROJECT` | The project's committed `HEAD` and the profiles | `logs/shared/inspect/` |
+| `site_css_check.sh record\|compare PROJECT` | The CSS the project builds | A record of CSS hashes in `logs/shared/css/` |
 
 ## Migration and audit tools
 
@@ -691,6 +693,8 @@ is omitted below (dry run); add it to actually write anything.
 | Preflight of every project | `./scripts/site.sh preflight --skip-baseline` |
 | Verify one project | `./scripts/site.sh verify PROJECT` |
 | Start `npm run dev` for every project with changes | `./scripts/site.sh serve` (`--list` only prints them) |
+| Inventory a project against its profile | `./scripts/site.sh inspect PROJECT` |
+| Check that a change leaves the built CSS unchanged | `./scripts/site.sh csscheck record PROJECT`, then `./scripts/site.sh csscheck compare PROJECT` after the change |
 | Copy the master config to try a profile change | `./scripts/site.sh scratch /tmp/master`, then `./scripts/site.sh preflight --master-config /tmp/master` |
 | Re-sync a project and enforce one pack | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site --pack scroll` |
 | List shared-library candidates | `./scripts/shared_apply.sh --list` |
@@ -985,8 +989,8 @@ should resolve relative to the script's own location, not the caller's
 cwd).
 
 `site.sh` saves each project's full output to `logs/site/PROJECT.COMMAND.txt`.
-The shared-library scripts write under `logs/shared/`, `logs/shared/shell/`
-and `logs/shared/astro/`.
+The shared-library scripts write under `logs/shared/`, `logs/shared/shell/`,
+`logs/shared/inspect/` and `logs/shared/css/`.
 
 `logs/` is created automatically on first run and is gitignored as a
 single directory entry (see `.gitignore` below) rather than as a set
@@ -1125,3 +1129,7 @@ from, not generated output, and stays tracked.
   candidate refuses unless every site in scope passes its gate and every
   target file is committed and unmodified, so a partial apply cannot
   start. It writes files and commits nothing.
+- **`site_inspect.sh` and `site_css_check.sh` are not tied to a profile.** They
+  read the project's committed files and its build output, and take the
+  profile from `config.sh`, so one script serves `astro-static`, `vite-react`
+  and the React profiles with packs; a profile adds no script of its own.

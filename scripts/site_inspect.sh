@@ -1,30 +1,29 @@
 #!/usr/bin/env bash
-# astro_inventory.sh
+# site_inspect.sh
 #
-# Read-only, full inventory of one Astro (astro-static) project: git state,
-# every tracked file with size, line count and hash, package.json and the
-# lockfile versions, the configuration files, the source style (semicolons,
-# indent, import quotes, formatter and lint configuration), each .astro file's
-# imports, components, client directives, script and style blocks, each module's
-# imports and exports, each stylesheet's loads, variables, mixins and classes,
-# the import graph (importers, files nothing imports, unresolved specifiers),
-# the profile manifest checked against the project (always_copy, hand_authored,
-# structural_markers, required_lines), every profile directory's files compared
-# with the project's files at the same path, every pack file of every profile
-# against the project, and the rendering stack (framework packages and
-# integrations).
+# Read-only, full inventory of one project under any profile: git state, every
+# tracked file with size, line count and hash, package.json and the lockfile
+# versions, the configuration files, the source style (semicolons, indent,
+# import quotes, formatter and lint configuration), each .astro file's imports,
+# components, client directives, script and style blocks (an Astro project
+# only), each module's imports and exports, each stylesheet's loads, variables,
+# mixins and classes, the import graph (importers, files nothing imports,
+# unresolved specifiers), the profile manifest checked against the project
+# (always_copy, hand_authored, structural_markers, required_lines), every
+# profile directory's files compared with the project's files at the same
+# path, every pack file of every profile against the project, and the
+# rendering stack (framework packages and integrations).
 #
-# Usage: astro_inventory.sh [PROJECT]
-#   PROJECT  a name in config.sh whose profile is astro-static. With no
-#            argument the one project of that profile is used; zero or several
-#            is a refusal.
+# Usage: site_inspect.sh PROJECT
+#   PROJECT  a name in config.sh; its profile decides which manifest the
+#            report checks the project against.
 #
 # Files come from the project's committed HEAD, archived to a scratch directory
 # outside every project and read in memory; an uncommitted change never enters
 # the report. Profile directories are read from the toolkit's working tree.
 # Nothing is written under a project and the script runs no fetch.
 #
-# Output: web-toolkit/logs/shared/astro/ (gitignored)
+# Output: web-toolkit/logs/shared/inspect/ (gitignored)
 #   <project>_inventory.md   the report
 #   <project>_files.tsv      path, bytes, lines, kind, sha256 per tracked file
 # The report holds no timestamp, so a second run over the same commit is
@@ -32,7 +31,7 @@
 #
 # Limits:
 #   - The measurement rules (statement lines, indent unit, classes defined,
-#     import resolution) are stated in astro_inventory_report.py.
+#     import resolution) are stated in site_inspect_report.py.
 #   - The report is a list of measured facts; it runs no build and no type check.
 #   - This script does not source lib/common.sh: its functions are not read yet.
 set -euo pipefail
@@ -54,9 +53,8 @@ if [[ $EUID -eq 0 ]]; then
 fi
 
 AI_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AI_HELPER="$AI_SCRIPT_DIR/astro_inventory_report.py"
-AI_SELF="$AI_SCRIPT_DIR/astro_inventory.sh"
-AI_PROFILE_WANTED="astro-static"
+AI_HELPER="$AI_SCRIPT_DIR/site_inspect_report.py"
+AI_SELF="$AI_SCRIPT_DIR/site_inspect.sh"
 
 [[ -f "$AI_HELPER" ]] || die "missing helper: $AI_HELPER"
 [[ -f "$AI_SCRIPT_DIR/config.sh" ]] || die "missing config: $AI_SCRIPT_DIR/config.sh"
@@ -77,8 +75,8 @@ declare -p PROJECT_PROFILE &>/dev/null || die "config.sh defines no PROJECT_PROF
     || die "config.sh does not define MASTER_CONFIG, PROJECTS_DIR and TOOLKIT_ROOT"
 
 AI_SHARED_DIR="$TOOLKIT_ROOT/logs/shared"
-AI_OUT_DIR="$AI_SHARED_DIR/astro"
-AI_LOG_FILE="$AI_SHARED_DIR/astro_inventory.log"
+AI_OUT_DIR="$AI_SHARED_DIR/inspect"
+AI_LOG_FILE="$AI_SHARED_DIR/site_inspect.log"
 AI_PROFILES_ROOT="$MASTER_CONFIG/profiles"
 
 # Prints the usage text.
@@ -86,26 +84,11 @@ usage() {
     sed -n '2,/^set -euo pipefail/p' "$AI_SELF" | sed -e '/^set -euo pipefail/d' -e 's/^# \{0,1\}//'
 }
 
-# Sets AI_PROJECT to the project to inventory: the argument when given, else the
-# one project whose profile is astro-static. Refuses an unknown project, a
-# project of another profile, and zero or several candidates.
-# Argument: the project name, or empty.
+# Sets AI_PROJECT to the argument $1; refuses a name config.sh does not list.
 choose_project() {
-    local given="$1" name
-    local -a candidates=()
-    AI_PROJECT=""
-    if [[ -n "$given" ]]; then
-        [[ -n "${PROJECT_PROFILE[$given]:-}" ]] || die "$given is not in PROJECT_PROFILE"
-        [[ "${PROJECT_PROFILE[$given]}" == "$AI_PROFILE_WANTED" ]] \
-            || die "$given has profile ${PROJECT_PROFILE[$given]}, not $AI_PROFILE_WANTED"
-        AI_PROJECT="$given"
-        return
-    fi
-    for name in "${PROJECTS[@]}"; do
-        [[ "${PROJECT_PROFILE[$name]:-}" == "$AI_PROFILE_WANTED" ]] && candidates+=("$name")
-    done
-    (( ${#candidates[@]} == 1 )) || die "${#candidates[@]} projects have profile $AI_PROFILE_WANTED; name one"
-    AI_PROJECT="${candidates[0]}"
+    local given="$1"
+    [[ -n "${PROJECT_PROFILE[$given]:-}" ]] || die "$given is not in PROJECT_PROFILE"
+    AI_PROJECT="$given"
 }
 
 # Writes the git facts of directory $1 to file $2 as key<TAB>value lines. Only
@@ -155,23 +138,23 @@ run_inventory() {
     echo "files:  $AI_OUT_DIR/${AI_PROJECT}_files.tsv"
 }
 
-if (( $# > 1 )); then
-    usage
-    exit 1
-fi
-if (( $# == 1 )) && [[ "$1" == -h || "${1:-}" == --help ]]; then
+if (( $# == 1 )) && [[ "$1" == -h || "$1" == --help ]]; then
     usage
     exit 0
 fi
+if (( $# != 1 )); then
+    usage
+    exit 1
+fi
 
-choose_project "${1:-}"
+choose_project "$1"
 mkdir -p -- "$AI_SHARED_DIR"
 
 # One lock for the output directory: the run writes there.
-exec 9> "$AI_SHARED_DIR/.astro_inventory.lock"
-flock -n 9 || die "another astro_inventory run is active"
+exec 9> "$AI_SHARED_DIR/.site_inspect.lock"
+flock -n 9 || die "another site_inspect run is active"
 
 {
-    echo "== $(date '+%Y-%m-%d %H:%M:%S') astro_inventory.sh $AI_PROJECT"
+    echo "== $(date '+%Y-%m-%d %H:%M:%S') site_inspect.sh $AI_PROJECT"
     run_inventory
 } 2>&1 | tee -a "$AI_LOG_FILE"

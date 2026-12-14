@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Report helper for astro_inventory.sh.
+"""Report helper for site_inspect.sh.
 
-Reads the committed tree of one Astro project (a tar written by `git archive`),
+Reads the committed tree of one project (a tar written by `git archive`),
 the git facts the shell script gathered, and every profile directory of
 web-toolkit, and writes a full inventory of the project. Nothing is written
 under the project. The report is a pure function of its inputs: it holds no
@@ -62,7 +62,8 @@ CONTINUES = tuple(",{([=:+-*/&|?<>")
 CODE_EXT = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"}
 RESOLVE_EXT = (".astro", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".scss", ".css", ".json", ".md", ".mdx")
 CONFIG_PATTERNS = (
-    r"astro\.config\.\w+", r"tsconfig[\w.-]*\.json", r"eslint\.config\.\w+", r"\.eslintrc[\w.]*",
+    r"astro\.config\.\w+", r"vite\.config\.\w+", r"\.oxlintrc\.json", r"index\.html", r"src/vite-env\.d\.ts", r"tool-roles\.json",
+    r"tsconfig[\w.-]*\.json", r"eslint\.config\.\w+", r"\.eslintrc[\w.]*",
     r"\.prettierrc[\w.]*", r"prettier\.config\.\w+", r"\.editorconfig", r"\.nvmrc", r"\.node-version",
     r"\.gitignore", r"\.npmrc", r"src/content\.config\.\w+", r"src/env\.d\.ts", r"\.github/workflows/.+",
     r"public/CNAME", r"public/_headers", r"public/_redirects", r"public/robots\.txt",
@@ -503,10 +504,11 @@ def section_config(tree: dict[str, File]) -> list[str]:
             out += ["Not printed.", ""]
         else:
             out += ["````", f.text.rstrip("\n"), "````", ""]
-    astro_cfg = [p for p in paths if re.fullmatch(r"astro\.config\.\w+", p)]
-    for p in astro_cfg:
+    tool_cfg = [p for p in paths if re.fullmatch(r"(?:astro|vite)\.config\.\w+", p)]
+    for p in tool_cfg:
         text = tree[p].text or ""
-        keys = ("site", "base", "output", "trailingSlash", "adapter", "integrations", "build", "vite", "redirects", "server")
+        keys = ("site", "base", "output", "trailingSlash", "adapter", "integrations", "build", "vite", "redirects", "server",
+                "plugins", "resolve", "css", "define", "preview", "test")
         found = [k for k in keys if re.search(rf"(?m)^\s*{k}\s*:", text)]
         out += [f"`{p}` top-level keys found: {capped(found)}", ""]
     return out
@@ -515,7 +517,7 @@ def section_config(tree: dict[str, File]) -> list[str]:
 def section_style(tree: dict[str, File], styles: dict[str, Style]) -> list[str]:
     out = ["## 5 Source style", ""]
     out += [
-        "Statement lines are counted by the rule in the header of astro_inventory_report.py: a line starting with",
+        "Statement lines are counted by the rule in the header of site_inspect_report.py: a line starting with",
         "`import`, `export`, `const`, `let`, `var`, `return`, `throw` or `} from ` whose brackets balance and which does",
         "not end in a continuation character. Terminated means it ends in `;`.",
         "",
@@ -749,7 +751,7 @@ def section_stack(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     declared = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
     names = sorted(n for n in declared if re.search(r"react|preact|vue|svelte|solid|lit|alpine|astro|sass|typescript", n))
     out += [f"Declared packages that name a framework, Astro, Sass or TypeScript: {capped([f'{n} {declared[n]}' for n in names])}", ""]
-    cfg = next((tree[p] for p in sorted(tree) if re.fullmatch(r"astro\.config\.\w+", p)), None)
+    cfg = next((tree[p] for p in sorted(tree) if re.fullmatch(r"(?:astro|vite)\.config\.\w+", p)), None)
     if cfg is not None and cfg.text:
         out += [f"Imports in `{cfg.path}`: {capped(specifiers(cfg.text))}", ""]
     framework_ext = (".tsx", ".jsx", ".vue", ".svelte")
