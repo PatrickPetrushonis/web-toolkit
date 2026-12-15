@@ -18,6 +18,13 @@ PROFILE (optional) is the site's style profile. Its section
 `selector { property }` in backticks and whose second column holds the reason;
 a listed difference is reported as EXCEPTION and does not fail the audit.
 `selector { * }` covers every property of the selector.
+
+The profile's section `## 3.6 Color remap` is a table whose first column holds
+an original color and whose second column holds its new value, each as a hex
+value in backticks. Every occurrence of the original color in ORIGINAL_CSS,
+with its alpha, is read as the new value before the two stylesheets are
+compared, so a palette change the person approved is listed once and not once
+per declaration.
 """
 import re
 import sys
@@ -207,6 +214,35 @@ def load_exceptions(path):
     return rows
 
 
+def load_remap(path):
+    """Rows of the profile's `## 3.6 Color remap` table as {original color: new color}."""
+    try:
+        text = open(path, encoding='utf-8').read()
+    except OSError:
+        return {}
+    m = re.search(r'^## 3\.6 Color remap\s*$(.*?)(?=^## |\Z)', text, re.S | re.M)
+    rows = {}
+    if m:
+        pair = r'^\|\s*`(#[0-9a-fA-F]{3,8})`\s*\|\s*`(#[0-9a-fA-F]{3,8})`\s*\|'
+        for row in re.finditer(pair, m.group(1), re.M):
+            old, new = normalize_color(row.group(1)), normalize_color(row.group(2))
+            if rows.get(old, new) != new:
+                sys.exit('3.6 Color remap lists %s with two different values' % old)
+            rows[old] = new
+    return rows
+
+
+def apply_remap(table, remap):
+    """The table with every remapped color replaced by its new value, alpha kept."""
+    if not remap:
+        return table
+    out = {}
+    for key, cols in table.items():
+        out[key] = sorted({remap.get(c.partition('@')[0], c.partition('@')[0]) + c.partition('@')[1] + c.partition('@')[2]
+                           for c in cols})
+    return out
+
+
 def shown(table, key):
     """The colors a rule paints: background longhands unioned, transparent dropped."""
     ctx, sel, prop = key
@@ -226,6 +262,8 @@ def main():
     excuses = load_exceptions(sys.argv[4]) if len(sys.argv) > 4 else {}
     text = markup_text(sys.argv[5]) if len(sys.argv) > 5 else ''
     orig = collect(sys.argv[1], None)
+    if len(sys.argv) > 4:
+        orig = apply_remap(orig, load_remap(sys.argv[4]))
     new = collect(sys.argv[2], default)
     changed, missing = [], []
     new_by_sel = {}
