@@ -25,8 +25,8 @@
   padding: 0 $space-xs;
 }
 
-// The "Under Construction" circle. It follows .section__content on the same
-// element, so its padding and size win by source order.
+// The "Under Construction" circle (.section__content--construction). It follows
+// .section__content on the same element, so its padding and size win by source order.
 .section__content--construction {
   background-color: tokens.$construction-background-color;
   border: tokens.$construction-border;
