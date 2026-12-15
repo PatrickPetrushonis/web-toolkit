@@ -1,6 +1,18 @@
 {
   "scaffold_command": "npm create astro@latest {target} -- --template minimal --no-install --no-git --typescript strict",
-  "always_copy": ["tsconfig.json", "eslint.config.js", ".nvmrc", "scripts/check_styles.py"],
+  "always_copy": [
+    "tsconfig.json",
+    "eslint.config.js",
+    ".nvmrc",
+    "scripts/check_styles.py",
+    "src/styles/base/_base.scss",
+    "src/styles/base/_grid.scss",
+    "src/styles/utilities/_functions.scss",
+    "src/styles/utilities/_helpers.scss",
+    "src/styles/utilities/_index.scss",
+    "src/styles/utilities/_mixins.scss",
+    "src/styles/utilities/_themes.scss"
+  ],
   "hand_authored": ["astro.config.mjs", "src/content.config.ts"],
   "structural_markers": {
     "astro.config.mjs": "site:",
