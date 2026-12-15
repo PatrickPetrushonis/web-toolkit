@@ -60,7 +60,7 @@ declare -A PROJECT_PACKS=(
     [expletive-studios]="theme layout footer scroll header footer-styles buttons-styles header-styles nav-styles page-layout theme-toggle-styles"
     [nine-lives-ikigai]="theme layout footer scroll header footer-styles header-styles nav-styles page-layout theme-toggle-styles"
     [pat.wil.pet]="theme section layout footer scroll header footer-styles buttons-styles header-styles nav-styles sections-styles page-layout theme-toggle-styles"
-    [health-protocol]="theme section layout footer scroll footer-styles buttons-styles header-bar-styles theme-toggle-styles"
+    [health-protocol]="theme section layout footer scroll footer-styles buttons-styles sections-styles header-bar-styles theme-toggle-styles"
     [patrick-petrushonis]="header-bar-styles theme-toggle-styles footer footer-styles buttons-styles"
 )
 
