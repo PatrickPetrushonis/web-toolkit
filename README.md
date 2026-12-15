@@ -179,7 +179,8 @@ exactly one enforced baseline per category, chosen once per project, at
   `tsconfig.app.json`, `tsconfig.node.json`, `.oxlintrc.json`,
   `.nvmrc` and `.github/workflows/deploy.yml` as always-copy and
   `vite.config.ts` as hand-authored; `astro-static`'s names
-  `tsconfig.json`, `eslint.config.js`, `.nvmrc` and `scripts/check_styles.py` as always-copy and
+  `tsconfig.json`, `eslint.config.js`, `.nvmrc`, `scripts/check_styles.py` and the seven shared
+  SCSS library files under `src/styles/base/` and `src/styles/utilities/` as always-copy and
   `astro.config.mjs` and `src/content.config.ts` as hand-authored;
   `vite-react-cloudflare`'s names `tsconfig.json`, `tsconfig.app.json`,
   `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`,
