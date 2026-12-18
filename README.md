@@ -470,6 +470,40 @@ How a pack lets sites differ without a second copy:
   values the seed holds, and, for style packs, when the project's compiled
   CSS is identical before and after (blank lines ignored).
 
+### The 404 page
+
+A site's 404 page is a centered notice with one copy pattern: the
+heading `404`, one short line in the site's voice, and a link back to
+the homepage. A site that adopts the `sections-styles` pack builds it
+from the pack's classes. The under-construction page uses the same
+markup with its own text.
+
+```tsx
+<div className="content content--center">
+  <div className="section__container">
+    <div className="section__content section__content--notice">
+      <div>
+        <h1>404</h1>
+        <p>One short line.</p>
+        <p><a href="/">Return to the homepage</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+```
+
+- `.content--center` is the pack's centering modifier: it centers its
+  child both ways and sets no height.
+- `.content` is the site's own rule in `_page.scss`: a minimum height
+  of the viewport less the footer reserve and any fixed header. The
+  modifier centers inside that height.
+- `.section__content--notice` is the pack's circle. A site sets its
+  colors through the `$notice-*` tokens in `_sections-tokens.scss`.
+- A site whose 404 page is not the circle keeps its own look. It uses
+  the same copy pattern where it has copy, names its centering
+  modifier `.content--center`, and gives the element that carries it a
+  minimum height of the viewport less the header and footer space.
+
 ## Shared-library tools
 
 `shared_apply.sh` moves a project onto a pack; the audit scripts measure

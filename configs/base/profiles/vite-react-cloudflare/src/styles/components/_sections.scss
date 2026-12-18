@@ -20,24 +20,37 @@
   }
 }
 
+// Centers a page's single block both ways inside .content, whose height the site's _page.scss sets.
+// The 404 page and the "Under Construction" page use it.
+.content--center {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+}
+
 // The grid item inside the circle keeps the narrow item padding at every width.
-.section__content--construction > div {
+.section__content--notice > div {
   padding: 0 $space-xs;
 }
 
-// The "Under Construction" circle (.section__content--construction). It follows
-// .section__content on the same element, so its padding and size win by source order.
-.section__content--construction {
-  background-color: tokens.$construction-background-color;
-  border: tokens.$construction-border;
+// The notice circle (.section__content--notice): a centered status block for a short heading and
+// text, used by the "Under Construction" and 404 pages. It follows .section__content on the same
+// element, so its padding and size win by source order.
+.section__content--notice {
+  align-items: center;
+  background-color: tokens.$notice-background-color;
+  border: tokens.$notice-border;
   border-radius: 50%;
   box-shadow: -2px -2px 4px 0 $inset-shadow inset;
-  color: tokens.$construction-color;
+  color: tokens.$notice-color;
+  display: flex;
   height: 300px;
+  justify-content: center;
   padding: $space-md;
+  text-align: center;
   width: 300px;
 
   h1 {
-    color: tokens.$construction-heading-color;
+    color: tokens.$notice-heading-color;
   }
 }
