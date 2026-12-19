@@ -228,6 +228,7 @@ class Finding(NamedTuple):
     old: str
     new: str
 
+    # Returns the report line: kind, location, item, property, old value and new value.
     def line(self) -> str:
         return f'{self.kind:<9} {self.where}  {self.item} {{ {self.prop} }}  {self.old} -> {self.new}'
 
@@ -293,14 +294,18 @@ def asset_base(dist: Path) -> str:
 class Server:
     """Serves `dist` at `base` on a free local port, with the single-page fallback."""
 
+    # Starts serving DIST at BASE on a free local port, in a background thread.
     def __init__(self, dist: Path, base: str):
         root = dist.resolve()
         prefix = base if base.endswith('/') else base + '/'
 
         class Handler(http.server.BaseHTTPRequestHandler):
+            # Silences the request log.
             def log_message(self, *_args):
                 pass
 
+            # Serves the file under BASE, else the single-page fallback; a path outside BASE gets a
+            # 404.
             def do_GET(self):
                 path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
                 if not path.startswith(prefix):
@@ -326,6 +331,7 @@ class Server:
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
 
+    # Returns the local URL of ROUTE.
     def url(self, route: str) -> str:
         return f'http://127.0.0.1:{self.httpd.server_address[1]}{self.base}{route.lstrip("/")}'
 
@@ -342,6 +348,7 @@ class Server:
             return None
         return '/' + rest
 
+    # Stops the server.
     def close(self) -> None:
         self.httpd.shutdown()
         self.httpd.server_close()
@@ -550,6 +557,8 @@ def render(found: list[Finding], widths: list[int], routes: list[str],
     return '\n'.join(short + tail), '\n'.join(full + tail) + '\n'
 
 
+# Parses ARGV and runs the audit; returns 0 when no unlisted difference remains and 1 on a
+# difference or a missing precondition.
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description='Layout and type audit (see the module docstring).')
     parser.add_argument('old_tree', type=Path)

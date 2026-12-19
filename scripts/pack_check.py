@@ -46,15 +46,18 @@ TOKEN = re.compile(r"(?<![\w-])tokens\.\$([A-Za-z_][\w-]*)")
 UTILITIES = "src/styles/utilities"
 
 
+# Returns Sass TEXT without its /* */ and // comments.
 def strip_comments(text: str) -> str:
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return re.sub(r"(?m)(^|[\s;{}])//[^\n]*", r"\1", text)
 
 
+# Returns the Sass variable names TEXT uses.
 def uses(text: str) -> set[str]:
     return set(USE.findall(strip_comments(text)))
 
 
+# Returns the Sass variable names TEXT defines: assignments, parameters and loop variables.
 def defines(text: str) -> set[str]:
     text = strip_comments(text)
     found = set(ASSIGN.findall(text))
@@ -65,6 +68,8 @@ def defines(text: str) -> set[str]:
     return found
 
 
+# Returns the Sass variable names the .scss partials in ROOT's utilities folder define (none when it
+# is absent).
 def utilities_defines(root: Path) -> set[str]:
     found: set[str] = set()
     folder = root / UTILITIES
@@ -74,6 +79,8 @@ def utilities_defines(root: Path) -> set[str]:
     return found
 
 
+# Returns the parsed manifest at PATH; an unreadable or invalid file prints an error and exits with
+# status 2.
 def load_manifest(path: Path) -> dict:
     try:
         return json.loads(path.read_text())
@@ -82,6 +89,8 @@ def load_manifest(path: Path) -> dict:
         raise SystemExit(2)
 
 
+# `variables`: lists each variable the named packs' stylesheets use that neither the profile nor the
+# target defines; returns 0, or 1 when one is missing.
 def cmd_variables(args: argparse.Namespace) -> int:
     profile = Path(args.profile_dir)
     target = Path(args.target)
@@ -114,6 +123,8 @@ def cmd_variables(args: argparse.Namespace) -> int:
     return 1 if missing else 0
 
 
+# `tokens`: in every profile, lists each `tokens.$name` a pack reads that its seeded stylesheets do
+# not define; returns 0, 1 when one is missing, or 2 without a profiles directory.
 def cmd_tokens(args: argparse.Namespace) -> int:
     root = Path(args.master_config) / "profiles"
     if not root.is_dir():
@@ -145,6 +156,8 @@ def cmd_tokens(args: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+# `profiles`: reports whether each pack file that two or more profiles hold is identical in each of
+# them; returns 0, 1 on a difference or a missing file, or 2 without a profiles directory.
 def cmd_profiles(args: argparse.Namespace) -> int:
     root = Path(args.master_config) / "profiles"
     if not root.is_dir():
@@ -177,6 +190,7 @@ def cmd_profiles(args: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+# Parses the command line and runs the chosen command; returns its exit status.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Read-only checks of the style packs a profile ships.")
     sub = parser.add_subparsers(dest="command", required=True)

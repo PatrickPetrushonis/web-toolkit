@@ -49,6 +49,8 @@ WORD = re.compile(r'\b(?:white|black|transparent)\b')
 RUNTIME = re.compile(r'^(tingle|owl|is-|active|selected|visible)')
 
 
+# Returns the text of every markup and script file under ROOT, skipping node_modules, dist, .git and
+# styles.
 def markup_text(root):
     import os
     chunks = []
@@ -93,6 +95,7 @@ def is_dead(selector, text):
     return False
 
 
+# Returns CSS with its /* */ comments removed.
 def strip_comments(css):
     return re.sub(r'/\*.*?\*/', '', css, flags=re.S)
 
@@ -144,6 +147,7 @@ def theme_vars(rules, default):
     return values
 
 
+# Returns a color (hex, named or a color function) in the canonical form fmt() writes.
 def normalize_color(text):
     text = text.strip().lower()
     if text in NAMED:
@@ -168,11 +172,14 @@ def normalize_color(text):
     return text
 
 
+# Returns R, G and B (0 to 255) as #rrggbb, followed by @alpha when A is below 0.995.
 def fmt(r, g, b, a):
     s = '#%02x%02x%02x' % (round(r), round(g), round(b))
     return s if a >= 0.995 else '%s@%.2f' % (s, a)
 
 
+# Returns the sorted, distinct canonical colors in a declaration VALUE, after resolving var(--name)
+# from VARIABLES (up to five levels deep).
 def colors_in(value, variables):
     for _ in range(5):
         value = re.sub(r'var\((--[\w-]+)(?:\s*,[^)]*)?\)',
@@ -181,6 +188,8 @@ def colors_in(value, variables):
     return sorted(set(found))
 
 
+# Reads the stylesheet at PATH and returns the colors each selector sets, by property, with the
+# custom properties of the DEFAULT theme resolved (no theme when DEFAULT is None).
 def collect(path, default):
     rules = parse(open(path, encoding='utf-8').read())
     variables = theme_vars(rules, default) if default else {}
@@ -254,10 +263,14 @@ def shown(table, key):
     return sorted(c for c in cols if not c.endswith('@0.00'))
 
 
+# Returns the reason listed for SEL and PROP, or for every property of SEL (`*`), else a false
+# value.
 def excused(excuses, sel, prop):
     return excuses.get('%s { %s }' % (sel, prop)) or excuses.get('%s { * }' % sel)
 
 
+# Compares the colors of two stylesheets (ORIGINAL_CSS NEW_CSS [THEME] [PROFILE] [ORIGINAL_SRC]);
+# exits 1 when anything differs.
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)

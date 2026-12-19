@@ -29,6 +29,7 @@ SPACING = re.compile(r'^(?:margin|padding)(?:-[a-z-]+)?$|^(?:gap|row-gap|column-
 CONTAINERS = ('@media', '@supports', '@layer', '@container', '@keyframes', '@-webkit-keyframes', '@-moz-keyframes')
 
 
+# Returns TEXT with every run of whitespace collapsed to one space.
 def squash(text):
     return ' '.join(text.split())
 
@@ -43,6 +44,7 @@ def parse_css(text):
     rules = {}
     pos, n = 0, len(text)
 
+    # Adds one statement to the rules under the context CTX when it is a property declaration.
     def record(ctx, stmt):
         stmt = squash(stmt)
         if not stmt:
@@ -56,6 +58,7 @@ def parse_css(text):
         else:
             rules.setdefault(key, {}).setdefault('@statement', []).append(stmt)
 
+    # Reads one `{ }` block from the current position, treating quoted text as opaque.
     def block(ctx):
         nonlocal pos
         buf, depth, quote = '', 0, ''
@@ -111,6 +114,7 @@ def differences(before, after):
     return found
 
 
+# Returns the last selector of a rule context KEY; the @media or @supports around it is ignored.
 def selector_of(key):
     return key[-1]
 
@@ -146,10 +150,12 @@ def load_exceptions(path):
     return rows
 
 
+# Returns True when an exception row covers the selector of KEY (or `*`) and PROP (or `*`).
 def listed(exceptions, key, prop):
     return any(s in ('*', selector_of(key)) and p in ('*', prop) for s, p, _ in exceptions)
 
 
+# Returns one report line: the context chain, the property, the old values and the new values.
 def show(key, prop, old, new):
     where = ' > '.join(key)
     was = '; '.join(old) if old else 'absent'
@@ -198,6 +204,7 @@ def run(before_path, after_path, site, doc, max_shown=0):
     return 0
 
 
+# Runs the built-in fixtures against the guard and prints how many passed.
 def self_test():
     import os
     import tempfile
@@ -266,6 +273,8 @@ def self_test():
     return fails
 
 
+# Parses the command line and runs the guard or, with --self-test, the fixtures; the exit status is
+# 0, 1 or 2 as in the module docstring.
 def main():
     ap = argparse.ArgumentParser(description='Compiled CSS guard for pack adoption.')
     ap.add_argument('--before')
