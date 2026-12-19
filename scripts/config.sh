@@ -23,6 +23,7 @@ SERVE_SH="${SCRIPTS_DIR}/site_serve.sh"
 PACK_CHECK_PY="${SCRIPTS_DIR}/pack_check.py"
 INSPECT_SH="${SCRIPTS_DIR}/site_inspect.sh"
 CSS_CHECK_SH="${SCRIPTS_DIR}/site_css_check.sh"
+IMAGES_PY="${SCRIPTS_DIR}/site_images.py"
 
 # The projects the commands visit, in this order, and the one profile each
 # is managed under. A project belongs to exactly one profile.

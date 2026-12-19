@@ -99,6 +99,7 @@ web/
     ├── site_inspect.sh
     ├── site_inspect_report.py
     ├── site_css_check.sh
+    ├── site_images.py
     ├── config.sh
     └── lib/
         └── common.sh
@@ -121,7 +122,8 @@ Linux only. `bash` 4.0+, `node` 20+ (see below), `npm`, `git`, `jq`, `flock`
 (`util-linux`), `sha256sum` (`coreutils`): all standard on any Linux
 distribution. Every script checks for these at startup and fails
 immediately with a clear error if one is missing (see `lib/common.sh`).
-The shared-library scripts and `scripts/check_styles.py` also need `python3`.
+The shared-library scripts and `scripts/check_styles.py` also need `python3`. `site_images.py` also needs
+the Python package Pillow with WebP support (`python3 -m pip install pillow`).
 
 The `vite-react` profile's `package.json` sets `engines.node` to
 `^20.19.0 || >=22.12.0`, and its `.nvmrc` pins `24`. The startup check
@@ -361,6 +363,7 @@ accepted tradeoff of matching by name at all, not a bug to fix later).
 | `pack_check.py` | A profile's packs and a project | Read-only; `variables` lists the Sass variables a pack's stylesheets use that the project's utilities do not define (`site_update.sh` runs it for the packs a project adopts and counts each as drift); `profiles` lists pack files that differ between profiles and `tokens` the tokens a pack reads that its seed lacks (`site.sh packs` runs both); writes nothing |
 | `site_inspect.sh` | One project, any profile | Read-only inventory of the project's committed `HEAD` against the profiles; writes `<project>_inventory.md` and `<project>_files.tsv` under `logs/shared/inspect/` |
 | `site_css_check.sh` | One project, any profile, with `node_modules` | `record` builds the project and hashes the CSS it emits; `compare` builds again and checks the hashes against that record, under `logs/shared/css/` |
+| `site_images.py` | One or more projects, any profile | Converts each project's tracked PNG and JPEG images to WebP (a JPEG lossy at quality 78, a PNG lossless, the EXIF orientation applied, the longest edge capped at 2000 pixels) and rewrites every reference to them. It leaves an icon, a manifest entry, a share image, a file with no static reference, a file whose path a template or glob can build and an animated PNG alone, each with its reason in the report. A dry run unless `--apply`, which refuses a project with uncommitted changes and restores every file when a step fails; writes the report to `logs/site_images_<UTC timestamp>.txt` |
 
 `site_init.sh`, `site_update.sh` and `site_convert.sh` require both `--master-config`
 (the profiles root) and `--profile` (which one), and default to a
@@ -385,7 +388,8 @@ needs neither `--master-config` nor `--profile`. Its commands are
 `verify`, `update`, `serve` (`site_serve.sh`: `npm run dev` for each
 project with changes), `packs` (`pack_check.py profiles` and `tokens`), `inspect` (`site_inspect.sh`: a read-only
 inventory of a project), `csscheck` (`site_css_check.sh`: the hashes of the CSS a build
-emits) and `scratch` (a copy of the master config to
+emits), `images` (`site_images.py`: WebP conversion of the images of a project) and
+`scratch` (a copy of the master config to
 try a profile change on); `drift`, `preflight` and `verify` print one summary line per project
 and save the full output under `logs/site/`. `site.sh help` lists
 them.
@@ -730,6 +734,7 @@ is omitted below (dry run); add it to actually write anything.
 | Start `npm run dev` for every project with changes | `./scripts/site.sh serve` (`--list` only prints them) |
 | Inventory a project against its profile | `./scripts/site.sh inspect PROJECT` |
 | Check that a change leaves the built CSS unchanged | `./scripts/site.sh csscheck record PROJECT`, then `./scripts/site.sh csscheck compare PROJECT` after the change |
+| Convert the images of a project to WebP (dry run, then write) | `./scripts/site.sh images PROJECT`, then `./scripts/site.sh images PROJECT --apply` |
 | Copy the master config to try a profile change | `./scripts/site.sh scratch /tmp/master`, then `./scripts/site.sh preflight --master-config /tmp/master` |
 | Re-sync a project and enforce one pack | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site --pack scroll` |
 | List shared-library candidates | `./scripts/shared_apply.sh --list` |
@@ -1026,6 +1031,8 @@ cwd).
 `site.sh` saves each project's full output to `logs/site/PROJECT.COMMAND.txt`.
 The shared-library scripts write under `logs/shared/`, `logs/shared/shell/`,
 `logs/shared/inspect/` and `logs/shared/css/`.
+
+`site_images.py` writes each report to `logs/site_images_<UTC timestamp>.txt` and holds its run lock in `logs/site_images.lock`.
 
 `logs/` is created automatically on first run and is gitignored as a
 single directory entry (see `.gitignore` below) rather than as a set

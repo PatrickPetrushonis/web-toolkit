@@ -20,6 +20,8 @@ set -euo pipefail
 #   packs [--master-config DIR]         pack_check.py: pack files that differ between profiles, tokens a seed lacks
 #   inspect PROJECT...                  site_inspect.sh: read-only inventory report of each project
 #   csscheck record|compare PROJECT     site_css_check.sh: hash the CSS a build emits, then compare a later build
+#   images [PROJECT...] [--apply] [--max-edge N] [--quality N]
+#                                       site_images.py: convert PNG and JPEG images to WebP and rewrite their references
 # drift, preflight, packs and update also take --master-config DIR, which replaces
 # the toolkit's configs/base (a scratch copy, for example). Without PROJECT,
 # drift, preflight, verify and status visit every project. drift, preflight
@@ -53,6 +55,7 @@ declare -A COMMAND_FLAGS=(
     [packs]="--master-config"
     [inspect]=""
     [csscheck]=""
+    [images]="--apply --max-edge --quality"
     [scratch]=""
 )
 
@@ -65,12 +68,14 @@ RUN_RC=0
 # Parses the arguments after the command name. $1 is the command, which
 # decides the flags accepted. Sets ARG_MASTER (MASTER_CONFIG unless
 # --master-config is given), ARG_SKIP_BASELINE, ARG_INSTALL, ARG_APPLY and
-# ARG_ALLOW_DIRTY (each 0 or 1), and ARG_NAMES (the positional words).
+# ARG_ALLOW_DIRTY (each 0 or 1), ARG_MAX_EDGE and ARG_QUALITY (the value given, else empty),
+# and ARG_NAMES (the positional words).
 parse_args() {
     local command_name="$1" arg
     shift
     ARG_MASTER="$MASTER_CONFIG"
     ARG_SKIP_BASELINE=0; ARG_INSTALL=0; ARG_APPLY=0; ARG_ALLOW_DIRTY=0; ARG_LIST=0
+    ARG_MAX_EDGE=""; ARG_QUALITY=""
     ARG_NAMES=()
     while (( $# > 0 )); do
         arg="$1"
@@ -81,6 +86,14 @@ parse_args() {
                 --master-config)
                     (( $# >= 2 )) || die "--master-config needs a directory"
                     ARG_MASTER="$2"
+                    shift ;;
+                --max-edge)
+                    (( $# >= 2 )) || die "--max-edge needs a number"
+                    ARG_MAX_EDGE="$2"
+                    shift ;;
+                --quality)
+                    (( $# >= 2 )) || die "--quality needs a number"
+                    ARG_QUALITY="$2"
                     shift ;;
                 --skip-baseline) ARG_SKIP_BASELINE=1 ;;
                 --install)       ARG_INSTALL=1 ;;
@@ -360,6 +373,35 @@ cmd_packs() {
     exit "$rc"
 }
 
+# Runs site_images.py over the projects named, or over every project when none is named: it converts their PNG and
+# JPEG images to WebP and rewrites the references. Without --apply it writes only its report; --max-edge and
+# --quality are passed through. The report path is printed by the script.
+cmd_images() {
+    local name
+    local args=()
+    require python3
+    [[ -f "$IMAGES_PY" ]] || die "missing: $IMAGES_PY"
+    select_projects
+    for name in "${SELECTED[@]}"; do
+        locate_project "$name" || { count_failure; continue; }
+        args+=(--target "$PROJECT_DIR")
+    done
+    if (( FAILED > 0 )); then
+        echo "${FAILED} of ${#SELECTED[@]} failed"
+        exit 1
+    fi
+    if (( ARG_APPLY )); then
+        args+=(--apply)
+    fi
+    if [[ -n "$ARG_MAX_EDGE" ]]; then
+        args+=(--max-edge "$ARG_MAX_EDGE")
+    fi
+    if [[ -n "$ARG_QUALITY" ]]; then
+        args+=(--quality "$ARG_QUALITY")
+    fi
+    exec python3 -I "$IMAGES_PY" "${args[@]}"
+}
+
 # Copies the master config to the directory named by the one positional word.
 # An existing path is never overwritten.
 cmd_scratch() {
@@ -385,7 +427,7 @@ case "$COMMAND_NAME" in
         parse_args projects "$@"
         (( ${#ARG_NAMES[@]} == 0 )) || die "'projects' takes no arguments (see: site.sh help)"
         cmd_projects ;;
-    status|drift|preflight|verify|update|serve|packs|inspect|csscheck|scratch)
+    status|drift|preflight|verify|update|serve|packs|inspect|csscheck|images|scratch)
         not_root "$COMMAND_NAME"
         parse_args "$COMMAND_NAME" "$@"
         "cmd_${COMMAND_NAME}" ;;
