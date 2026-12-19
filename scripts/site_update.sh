@@ -7,6 +7,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
+# Prints the usage text.
 usage() {
     cat <<'EOF'
 Usage: site_update.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
@@ -68,6 +69,8 @@ DRIFTED=0
 PINNED_SERVER_FILES=(vite.config.ts astro.config.mjs)
 PINNED_SERVER_PATTERN='(^|[{,])[[:space:]]*(port|strictPort|open)[[:space:]]*:'
 
+# Warns about each file of the target $1 that pins a server setting and counts the files with and
+# without one; exits when grep fails.
 check_pinned_server_settings() {
     local target_dir="$1" file hits grep_rc
     PINNED_SERVER_COUNT=0

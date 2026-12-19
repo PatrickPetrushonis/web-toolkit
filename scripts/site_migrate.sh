@@ -32,6 +32,7 @@ TOOLKIT="$ROOT/web-toolkit"
 DIR="$ROOT/$SITE"
 LOG="$TOOLKIT/logs/migrate/${SITE}_${PHASE}.log"
 
+# Prints the usage line to standard error and exits with status 2.
 usage() {
   echo "Usage: $0 SITE {apply|deps|clean|fixaudit|audit|layout|verify}" >&2
   exit 2
@@ -41,11 +42,14 @@ usage() {
 case "$PHASE" in apply | deps | clean | fixaudit | audit | layout | verify) ;; *) usage ;; esac
 [ -d "$DIR/.git" ] || { echo "ABORT: $DIR is not a git repo" >&2; exit 1; }
 
+# Updates the site from its profile with site.sh update --apply, then runs npm install.
 phase_apply() {
   "$TOOLKIT/scripts/site.sh" update "$SITE" --apply --allow-dirty || return 1
   (cd "$DIR" && npm install) || return 1
 }
 
+# Removes dependencies.sass from package.json (devDependencies.sass must exist), then runs npm
+# install.
 phase_deps() {
   cd "$DIR" || return 1
   node -e '
@@ -63,6 +67,7 @@ console.log("removed dependencies.sass");
   git diff --stat -- package.json package-lock.json
 }
 
+# Cleans the legacy paths listed for SITE; aborts when src/main.tsx is missing.
 phase_clean() {
   cd "$DIR" || return 1
   [ -f src/main.tsx ] || { echo "ABORT: src/main.tsx missing"; return 1; }
@@ -132,6 +137,7 @@ phase_clean() {
   git status --short
 }
 
+# Runs npm audit fix, then npm audit; returns the audit's status.
 phase_fixaudit() {
   cd "$DIR" || return 1
   npm audit fix || return 1
@@ -160,6 +166,7 @@ original_ref() {
   esac
 }
 
+# Runs the color audit against the site's original ref and theme; fails when the theme is unknown.
 phase_audit() {
   local theme ref
   theme="$(original_theme)"
@@ -192,6 +199,7 @@ phase_layout() {
   "$LAYOUT_PY" -I "$SCRIPT_DIR/layout_audit.py" "$work/old" "$work/new" "$prof"
 }
 
+# Runs the verification gate, starting with the stale-reference scan; returns 1 when any step fails.
 phase_verify() {
   cd "$DIR" || return 1
   local fail=0 prof

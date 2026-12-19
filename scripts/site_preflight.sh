@@ -8,6 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
+# Prints the usage text.
 usage() {
     cat <<'USAGE'
 Usage: site_preflight.sh --master-config <dir> --profile <name> --target <dir>
@@ -61,6 +62,7 @@ init_log_file "${NAME}.preflight.log"
 # the real target, and each copy is locked by the scripts that use it.
 
 WORK="$(mktemp -d)"
+# Removes the work directory, or prints its path when KEEP is set.
 cleanup() {
     if (( KEEP )); then
         echo "kept: ${WORK}"
@@ -70,6 +72,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Copies the target project, without node_modules, dist and .git, into the directory $1.
 copy_project() {
     local dest="$1"
     mkdir -p -- "$dest"

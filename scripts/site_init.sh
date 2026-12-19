@@ -7,6 +7,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
+# Prints the usage text.
 usage() {
     cat <<'EOF'
 Usage: site_init.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]

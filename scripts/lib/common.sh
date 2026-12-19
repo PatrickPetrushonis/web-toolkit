@@ -112,8 +112,11 @@ log() {
     echo "$line"
     echo "$line" >> "$LOG_FILE"
 }
+# Logs $1 at INFO level.
 log_info()  { log "INFO"  "$1"; }
+# Logs $1 at WARN level.
 log_warn()  { log "WARN"  "$1"; }
+# Logs $1 at ERROR level; the line goes to standard error.
 log_error() { log "ERROR" "$1" >&2; }
 
 # Takes a non-blocking flock scoped to TARGET, so two runs against the
@@ -555,6 +558,8 @@ check_structural_markers() {
 # exactly the three fields it always did. Sets MERGE_FIELDS_JSON.
 : "${MERGE_FIELDS_JSON:=[\"scripts\",\"dependencies\",\"devDependencies\"]}"
 
+# Sets MERGE_FIELDS_JSON from the `merge_fields` of the manifest in the directory $1, else to the
+# default list; exits when the manifest is not valid JSON.
 load_merge_fields() {
     local manifest="${1}/manifest.json" declared
     MERGE_FIELDS_JSON='["scripts","dependencies","devDependencies"]'
@@ -610,6 +615,8 @@ remove_superseded_patterns() {
     return 0
 }
 
+# Removes from the package.json of the target $3 the fields that the role $2 lists as superseded in
+# the roles file $1; with DRY_RUN it only reports them.
 remove_superseded_fields() {
     local roles_file="$1" role="$2" target_dir="$3"
     [[ -f "$target_dir/package.json" ]] || return 0
@@ -631,6 +638,8 @@ remove_superseded_fields() {
     return 0
 }
 
+# Warns about each package.json script of the target $3 that matches a review pattern of the role $2
+# (roles file $1) and that the master $4 does not define.
 warn_superseded_scripts() {
     local roles_file="$1" role="$2" target_dir="$3" master_dir="$4"
     [[ -f "$target_dir/package.json" ]] || return 0
@@ -679,6 +688,8 @@ check_required_files() {
     return 0
 }
 
+# Warns when a file of the target $2 matches a `review_patterns` entry in the manifest of the
+# profile $1.
 check_review_patterns() {
     local profile_dir="$1" target_dir="$2"
     local manifest="${profile_dir}/manifest.json" entry file pattern message

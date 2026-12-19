@@ -43,7 +43,9 @@ if (( BASH_VERSINFO[0] < 4 )); then
     exit 1
 fi
 
+# Prints the arguments as an error to standard error and exits with status 1.
 die() { echo "ERROR: $*" >&2; exit 1; }
+# Exits through die unless the command $1 is on PATH.
 require() { command -v "$1" &>/dev/null || die "'$1' not found on PATH"; }
 for tool in git jq sha256sum python3 flock sort awk sed cut; do
     require "$tool"
@@ -266,21 +268,25 @@ require_fresh_inventory() {
     done
 }
 
+# Runs the helper's files command after checking that the inventory is fresh.
 phase_files() {
     require_fresh_inventory
     python3 -I "$SA_HELPER" files --dir "$SA_OUT_DIR"
 }
 
+# Runs the helper's diverge command after checking that the inventory is fresh.
 phase_diverge() {
     require_fresh_inventory
     python3 -I "$SA_HELPER" diverge --dir "$SA_OUT_DIR" --root "$SA_PROJECTS_ROOT" --toolkit "$SA_TOOLKIT_DIR"
 }
 
+# Runs the helper's config command after checking that the inventory is fresh.
 phase_config() {
     require_fresh_inventory
     python3 -I "$SA_HELPER" config --dir "$SA_OUT_DIR" --root "$SA_PROJECTS_ROOT" --toolkit "$SA_TOOLKIT_DIR"
 }
 
+# Runs the helper's report command after checking that the inventory is fresh.
 phase_report() {
     require_fresh_inventory
     python3 -I "$SA_HELPER" report --dir "$SA_OUT_DIR"

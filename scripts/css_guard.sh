@@ -8,6 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
+# Prints the usage text.
 usage() {
     cat <<'USAGE'
 Usage: css_guard.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]...
@@ -82,6 +83,7 @@ if [[ ! -x "$SASS" ]]; then
 fi
 
 WORK="$(mktemp -d)"
+# Removes the work directory.
 cleanup() { rm -rf -- "${WORK:?}"; }
 trap cleanup EXIT
 

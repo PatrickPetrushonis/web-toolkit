@@ -29,11 +29,15 @@ set -euo pipefail
 # Exit status: 0 when every project succeeds; 1 when any project fails or on a
 # usage error.
 
+# Prints the arguments as an error to standard error and exits with status 1.
 die() { echo "ERROR: $*" >&2; exit 1; }
+# Exits through die unless the command $1 is on PATH.
 require() { command -v "$1" &>/dev/null || die "'$1' not found on PATH"; }
+# Prints the Usage block of this script's header comment.
 usage() { sed -n '/^# Usage:/,/^# Exit status:/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 
 (( BASH_VERSINFO[0] >= 4 )) || die "bash 4.0+ required (current: ${BASH_VERSION})"
+# Exits through die when run as root; $1 names the command.
 not_root() { (( EUID != 0 )) || die "do not run '$1' with sudo, the scripts it runs create files your user must own"; }
 
 require git
@@ -193,6 +197,7 @@ finish() {
     fi
 }
 
+# Lists each project with its profile and whether its directory exists.
 cmd_projects() {
     local name state
     for name in "${PROJECTS[@]}"; do
@@ -202,6 +207,7 @@ cmd_projects() {
     done
 }
 
+# Prints the branch and the count of uncommitted files of each selected project.
 cmd_status() {
     local name branch dirty
     select_projects
@@ -219,6 +225,8 @@ cmd_status() {
     finish "${#SELECTED[@]}"
 }
 
+# Reports how many files of each selected project are in sync with the profile and how many have
+# drifted.
 cmd_drift() {
     local name in_sync drifted label
     require_master
@@ -244,6 +252,8 @@ cmd_drift() {
     finish "${#SELECTED[@]}"
 }
 
+# Runs site_preflight.sh on each selected project and reports whether verify passes after the
+# update.
 cmd_preflight() {
     local name drifted baseline after changed
     local flags=()
@@ -274,6 +284,7 @@ cmd_preflight() {
     finish "${#SELECTED[@]}"
 }
 
+# Runs site_verify.sh on each selected project and reports its PASS and FAIL lines.
 cmd_verify() {
     local name results
     local flags=()

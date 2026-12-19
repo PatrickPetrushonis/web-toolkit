@@ -8,6 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
+# Prints the usage text.
 usage() {
     cat <<'USAGE'
 Usage: legacy_inventory.sh --target <dir> [--dump]
@@ -137,8 +138,10 @@ files.filter((f) => /\.(png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|mp4|w
   .sort((a, b) => b.size - a.size).slice(0, 20).forEach((f) => console.log('  ' + kb(f.size).padStart(11) + '  ' + f.rel));
 NODE_EOF
 
+# Prints the size in bytes of the file $1.
 size_of() { wc -c < "$1" | tr -d ' '; }
 
+# Prints the file $1 whole, under a `#### path (N bytes)` header.
 dump_full() {
     local f="$1" rel="${1#"${SITE}"/}"
     echo
@@ -147,6 +150,8 @@ dump_full() {
     echo
 }
 
+# Prints the file $1 whole when it is at most CAP bytes, else its first 40 lines under a header that
+# says so.
 dump_capped() {
     local f="$1" rel="${1#"${SITE}"/}" n
     n="$(size_of "$f")"
@@ -160,6 +165,7 @@ dump_capped() {
     fi
 }
 
+# Prints the legacy project's source files: root files, pages, templates, data, scripts and styles.
 dump_sources() {
     local f d
     echo

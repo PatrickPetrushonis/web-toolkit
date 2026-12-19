@@ -26,7 +26,9 @@ if (( BASH_VERSINFO[0] < 4 )); then
     exit 1
 fi
 
+# Prints the arguments as an error to standard error and exits with status 1.
 die() { echo "ERROR: $*" >&2; exit 1; }
+# Exits through die unless the command $1 is on PATH.
 require() { command -v "$1" &>/dev/null || die "'$1' not found on PATH"; }
 for tool in git npm setsid sed grep; do
     require "$tool"

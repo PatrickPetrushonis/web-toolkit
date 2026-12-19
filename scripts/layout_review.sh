@@ -883,8 +883,11 @@ elif cmd == 'positioned':
     positioned(sys.argv[2], sys.argv[3], sys.argv[4])
 PYEOF
 
+# Runs the embedded Python helper with the arguments given.
 py() { python3 -I "$PYF" "$@"; }
+# Prints $1 as a section heading.
 sec() { printf '\n===== %s =====\n' "$1"; }
+# Runs git in the site repository.
 g() { git -C "$REPO" "$@"; }
 
 WIDTHS=""
@@ -892,6 +895,8 @@ WIDTHS=""
 
 PROFILE="$(ls "$REPO"/docs/style_profile_*.md 2>/dev/null | head -1)"
 
+# Prints the review gather: git state, gate result, layout digest, diagnosis, missing and added
+# elements, rules, source diff and file trees.
 gather() {
   sec "META"
   echo "site: $SITE"
@@ -958,6 +963,7 @@ gather() {
   grep -nE 'extra-widths|EXTRA_WIDTHS' "$SCRIPT_DIR/site_migrate.sh" 2>/dev/null
 }
 
+# Runs site_migrate.sh SITE verify and prints the gate result and what is left in the layout report.
 verify() {
   VOUT="$TOOLKIT_ROOT/logs/layout_review/${SITE}_verify.out"
   bash "$SCRIPT_DIR/site_migrate.sh" "$SITE" verify > "$VOUT" 2>&1
@@ -984,6 +990,8 @@ verify() {
   g diff --stat
 }
 
+# Runs the gate, records the remaining differences in the style profile with REASON, runs the gate
+# again and prints both results; returns the accept step's status when it fails.
 accept() {
   [ -n "$PROFILE" ] || { echo "no docs/style_profile_*.md in $REPO"; return 2; }
   VOUT="$TOOLKIT_ROOT/logs/layout_review/${SITE}_accept.out"

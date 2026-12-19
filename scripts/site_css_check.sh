@@ -27,7 +27,9 @@ if (( BASH_VERSINFO[0] < 4 )); then
     exit 1
 fi
 
+# Prints the arguments as an error to standard error and exits with status 1.
 die() { echo "ERROR: $*" >&2; exit 1; }
+# Exits through die unless the command $1 is on PATH.
 require() { command -v "$1" &>/dev/null || die "'$1' not found on PATH"; }
 for tool in git npm flock tee mkdir find xargs wc mktemp sha256sum sort cut comm; do
     require "$tool"
@@ -78,6 +80,8 @@ build_hashes() {
     [[ -s "$out" ]] || die "the build emitted no CSS file"
 }
 
+# In record mode, stores the hashes of the project's CSS files; otherwise compares them with the
+# record and returns 1 on any difference.
 run_check() {
     local dir="$PROJECTS_DIR/$CC_PROJECT" record="$CC_OUT_DIR/${CC_PROJECT}_css.sha" only_old only_new
     [[ -d "$dir" ]] || die "project directory not found: $dir"
