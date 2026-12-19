@@ -110,7 +110,9 @@ if (( BASH_VERSINFO[0] < 4 )); then
     exit 1
 fi
 
+# Prints the arguments as an error to standard error and exits with status 1.
 die() { echo "ERROR: $*" >&2; exit 1; }
+# Exits through die unless the command $1 is on PATH.
 require() { command -v "$1" &>/dev/null || die "'$1' not found on PATH"; }
 for tool in git python3 jq flock sha256sum mktemp cp mv mkdir cmp diff tee cut dirname basename grep; do
     require "$tool"
@@ -140,6 +142,7 @@ GATE_PASSED=0
 GATE_FAILURES=0
 UNCOMMITTED_TARGETS=0
 
+# Prints the Usage block of this script's header comment.
 usage() { sed -n '/^# Usage:/,/^# 1 on a refusal/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 
 # ---- shared helpers
@@ -407,6 +410,7 @@ listing_write() {
     echo "wrote ${SCRIPT_DIR}/config.sh"
 }
 
+# Prints the step to run after a config.sh write.
 listing_next() {
     echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit config.sh in the toolkit"
 }
@@ -430,10 +434,12 @@ declare -A WIDE_SCREEN_OVERRIDE=(
     [pat.wil.pet]='$large-screen'
 )
 
+# Hook describe: prints the one-line --list entry of the grid-wide-screen candidate.
 candidate_grid_wide_screen_describe() {
     echo "base/_grid.scss takes a \$wide-screen token; each site keeps its own breakpoint"
 }
 
+# Hook sites: prints the sites in scope of the grid-wide-screen candidate, one per line.
 candidate_grid_wide_screen_sites() {
     sites_on_profile "$PROFILE_NAME"
 }
@@ -558,6 +564,7 @@ candidate_grid_wide_screen_check_site() {
     fi
 }
 
+# Hook targets: prints each existing file the grid-wide-screen run will overwrite, one per line.
 candidate_grid_wide_screen_targets() {
     local site
     echo "$PROFILE_GRID"
@@ -567,6 +574,7 @@ candidate_grid_wide_screen_targets() {
     return 0
 }
 
+# Hook summary: prints the count lines of the grid-wide-screen candidate.
 candidate_grid_wide_screen_summary() {
     echo "sites with identical CSS:    ${SITES_EQUAL}"
     echo "sites with different CSS:    ${SITES_DIFFER}"
@@ -575,6 +583,7 @@ candidate_grid_wide_screen_summary() {
     echo "sites skipped:               ${SITES_SKIPPED}"
 }
 
+# Hook write: copies the staged grid-wide-screen files into place and prints one line each.
 candidate_grid_wide_screen_write() {
     local site
     cp -- "${SCRATCH}/profile_grid.scss" "$PROFILE_GRID"
@@ -586,6 +595,7 @@ candidate_grid_wide_screen_write() {
     done
 }
 
+# Hook next: prints the step to run after the grid-wide-screen write.
 candidate_grid_wide_screen_next() {
     echo "next: bash ${SCRIPT_DIR}/site.sh update <site> --apply for each site named above, then bash ${SCRIPT_DIR}/site.sh verify"
 }
@@ -750,10 +760,12 @@ else:
 PY
 }
 
+# Hook describe: prints the one-line --list entry of the theme candidate.
 candidate_theme_describe() {
     echo "the theme pack: shared theme.ts and ThemeToggle.tsx, each site's settings in theme.config.ts"
 }
 
+# Hook sites: prints the sites in scope of the theme candidate, one per line.
 candidate_theme_sites() {
     printf '%s\n' "${THEME_SITES[@]}"
 }
@@ -846,6 +858,7 @@ candidate_theme_check_site() {
     fi
 }
 
+# Hook targets: prints each existing file the theme run will overwrite, one per line.
 candidate_theme_targets() {
     local site
     for site in "${THEME_SITES[@]}"; do
@@ -854,6 +867,7 @@ candidate_theme_targets() {
     echo "${SCRIPT_DIR}/config.sh"
 }
 
+# Hook summary: prints the count lines of the theme candidate.
 candidate_theme_summary() {
     echo "sites in scope:              ${#THEME_SITES[@]}"
     echo "sites passing the gate:      ${GATE_PASSED}"
@@ -876,6 +890,7 @@ candidate_theme_write() {
     echo "wrote ${SCRIPT_DIR}/config.sh"
 }
 
+# Hook next: prints the step to run after the theme write.
 candidate_theme_next() {
     echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit in each site named above"
 }
@@ -885,17 +900,27 @@ candidate_theme_next() {
 SECTION_PACK="section"
 SECTION_SITES=(eidetus petlia health-protocol)
 
+# Hook describe: prints the one-line --list entry of the section candidate.
 candidate_section_describe() {
     echo "the section pack: PageSection.tsx, held identically by three sites"
 }
+# Hook sites: prints the sites in scope of the section candidate, one per line.
 candidate_section_sites() { printf '%s\n' "${SECTION_SITES[@]}"; }
+# Hook state: reports whether the section change is in place (0 when it is, 1 when none of it is).
 candidate_section_state() { listing_state "$SECTION_PACK" "${SECTION_SITES[@]}"; }
+# Hook build: stages the files the section candidate edits under SCRATCH.
 candidate_section_build() { stage_pack_config "$SECTION_PACK" "${SECTION_SITES[@]}"; }
+# Hook show: prints the planned section edits as diffs.
 candidate_section_show() { show_pack_config; }
+# Hook check_site: runs the section gate for the site $1.
 candidate_section_check_site() { listing_check_site "$SECTION_PACK" "$1"; }
+# Hook targets: prints each existing file the section run will overwrite, one per line.
 candidate_section_targets() { echo "${SCRIPT_DIR}/config.sh"; }
+# Hook summary: prints the count lines of the section candidate.
 candidate_section_summary() { listing_summary "${#SECTION_SITES[@]}"; }
+# Hook write: copies the staged section files into place and prints one line each.
 candidate_section_write() { listing_write; }
+# Hook next: prints the step to run after the section write.
 candidate_section_next() { listing_next; }
 
 # ---- candidate: layout
@@ -903,17 +928,27 @@ candidate_section_next() { listing_next; }
 LAYOUT_PACK="layout"
 LAYOUT_SITES=(eidetus petlia health-protocol)
 
+# Hook describe: prints the one-line --list entry of the layout candidate.
 candidate_layout_describe() {
     echo "the layout pack: useElementHeight.ts, held identically by three sites"
 }
+# Hook sites: prints the sites in scope of the layout candidate, one per line.
 candidate_layout_sites() { printf '%s\n' "${LAYOUT_SITES[@]}"; }
+# Hook state: reports whether the layout change is in place (0 when it is, 1 when none of it is).
 candidate_layout_state() { listing_state "$LAYOUT_PACK" "${LAYOUT_SITES[@]}"; }
+# Hook build: stages the files the layout candidate edits under SCRATCH.
 candidate_layout_build() { stage_pack_config "$LAYOUT_PACK" "${LAYOUT_SITES[@]}"; }
+# Hook show: prints the planned layout edits as diffs.
 candidate_layout_show() { show_pack_config; }
+# Hook check_site: runs the layout gate for the site $1.
 candidate_layout_check_site() { listing_check_site "$LAYOUT_PACK" "$1"; }
+# Hook targets: prints each existing file the layout run will overwrite, one per line.
 candidate_layout_targets() { echo "${SCRIPT_DIR}/config.sh"; }
+# Hook summary: prints the count lines of the layout candidate.
 candidate_layout_summary() { listing_summary "${#LAYOUT_SITES[@]}"; }
+# Hook write: copies the staged layout files into place and prints one line each.
 candidate_layout_write() { listing_write; }
+# Hook next: prints the step to run after the layout write.
 candidate_layout_next() { listing_next; }
 
 # ---- text packs: a component whose site text moves to a site-owned config file
@@ -1168,6 +1203,7 @@ textpack_write() {
     echo "wrote ${SCRIPT_DIR}/config.sh"
 }
 
+# Prints the step to run after a text-pack write.
 textpack_next() {
     echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit in each site named above and config.sh in the toolkit"
 }
@@ -1179,17 +1215,28 @@ FOOTER_REL="src/components/Footer.tsx"
 FOOTER_CONFIG_REL="src/utils/footer.config.ts"
 FOOTER_SITES=(eidetus petlia health-protocol)
 
+# Runs the shared pack gate for the footer pack on the site given in $@.
 footer_gate() { text_pack_gate "$FOOTER_REL" "$FOOTER_CONFIG_REL" "../utils/footer.config" "1 line of text" "lines of text" "$@"; }
 
+# Hook describe: prints the one-line --list entry of the footer candidate.
 candidate_footer_describe() { echo "the footer pack: shared Footer.tsx, each site's text in footer.config.ts"; }
+# Hook sites: prints the sites in scope of the footer candidate, one per line.
 candidate_footer_sites() { printf '%s\n' "${FOOTER_SITES[@]}"; }
+# Hook state: reports whether the footer change is in place (0 when it is, 1 when none of it is).
 candidate_footer_state() { textpack_state "$FOOTER_PACK" "$FOOTER_REL" "$FOOTER_CONFIG_REL" "${FOOTER_SITES[@]}"; }
+# Hook build: stages the files the footer candidate edits under SCRATCH.
 candidate_footer_build() { textpack_build "$FOOTER_PACK" footer_gate "${FOOTER_SITES[@]}"; }
+# Hook show: prints the planned footer edits as diffs.
 candidate_footer_show() { textpack_show "$FOOTER_PACK" "$FOOTER_REL" "$FOOTER_CONFIG_REL" "${FOOTER_SITES[@]}"; }
+# Hook check_site: runs the footer gate for the site $1.
 candidate_footer_check_site() { textpack_check_site "$FOOTER_PACK" footer_gate "$FOOTER_REL" "$FOOTER_CONFIG_REL" "" "$1"; }
+# Hook targets: prints each existing file the footer run will overwrite, one per line.
 candidate_footer_targets() { textpack_targets "$FOOTER_REL" "${FOOTER_SITES[@]}"; }
+# Hook summary: prints the count lines of the footer candidate.
 candidate_footer_summary() { listing_summary "${#FOOTER_SITES[@]}"; }
+# Hook write: copies the staged footer files into place and prints one line each.
 candidate_footer_write() { textpack_write "$FOOTER_PACK" "$FOOTER_REL" "$FOOTER_CONFIG_REL" "${FOOTER_SITES[@]}"; }
+# Hook next: prints the step to run after the footer write.
 candidate_footer_next() { textpack_next; }
 
 # ---- candidate: header
@@ -1199,17 +1246,28 @@ HEADER_REL="src/components/Header.tsx"
 HEADER_CONFIG_REL="src/utils/header.config.ts"
 HEADER_SITES=(eidetus petlia)
 
+# Runs the shared pack gate for the header pack on the site given in $@.
 header_gate() { text_pack_gate "$HEADER_REL" "$HEADER_CONFIG_REL" "../utils/header.config" "the logo text" "logo texts" "$@"; }
 
+# Hook describe: prints the one-line --list entry of the header candidate.
 candidate_header_describe() { echo "the header pack: shared Header.tsx, each site's logo text in header.config.ts"; }
+# Hook sites: prints the sites in scope of the header candidate, one per line.
 candidate_header_sites() { printf '%s\n' "${HEADER_SITES[@]}"; }
+# Hook state: reports whether the header change is in place (0 when it is, 1 when none of it is).
 candidate_header_state() { textpack_state "$HEADER_PACK" "$HEADER_REL" "$HEADER_CONFIG_REL" "${HEADER_SITES[@]}"; }
+# Hook build: stages the files the header candidate edits under SCRATCH.
 candidate_header_build() { textpack_build "$HEADER_PACK" header_gate "${HEADER_SITES[@]}"; }
+# Hook show: prints the planned header edits as diffs.
 candidate_header_show() { textpack_show "$HEADER_PACK" "$HEADER_REL" "$HEADER_CONFIG_REL" "${HEADER_SITES[@]}"; }
+# Hook check_site: runs the header gate for the site $1.
 candidate_header_check_site() { textpack_check_site "$HEADER_PACK" header_gate "$HEADER_REL" "$HEADER_CONFIG_REL" "theme scroll" "$1"; }
+# Hook targets: prints each existing file the header run will overwrite, one per line.
 candidate_header_targets() { textpack_targets "$HEADER_REL" "${HEADER_SITES[@]}"; }
+# Hook summary: prints the count lines of the header candidate.
 candidate_header_summary() { listing_summary "${#HEADER_SITES[@]}"; }
+# Hook write: copies the staged header files into place and prints one line each.
 candidate_header_write() { textpack_write "$HEADER_PACK" "$HEADER_REL" "$HEADER_CONFIG_REL" "${HEADER_SITES[@]}"; }
+# Hook next: prints the step to run after the header write.
 candidate_header_next() { textpack_next; }
 
 # ---- candidate: page-layout
@@ -1219,17 +1277,29 @@ PAGE_LAYOUT_REL="src/components/Layout.tsx"
 PAGE_LAYOUT_CONFIG_REL="src/utils/layout.config.ts"
 PAGE_LAYOUT_SITES=(eidetus petlia)
 
+# Runs the shared pack gate for the page-layout pack on the site given in $@.
 page_layout_gate() { text_pack_gate "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "../utils/layout.config" "the site name" "site names" "$@"; }
 
+# Hook describe: prints the one-line --list entry of the page-layout candidate.
 candidate_page_layout_describe() { echo "the page-layout pack: shared Layout.tsx, each site's name in layout.config.ts"; }
+# Hook sites: prints the sites in scope of the page-layout candidate, one per line.
 candidate_page_layout_sites() { printf '%s\n' "${PAGE_LAYOUT_SITES[@]}"; }
+# Hook state: reports whether the page-layout change is in place (0 when it is, 1 when none of it
+# is).
 candidate_page_layout_state() { textpack_state "$PAGE_LAYOUT_PACK" "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+# Hook build: stages the files the page-layout candidate edits under SCRATCH.
 candidate_page_layout_build() { textpack_build "$PAGE_LAYOUT_PACK" page_layout_gate "${PAGE_LAYOUT_SITES[@]}"; }
+# Hook show: prints the planned page-layout edits as diffs.
 candidate_page_layout_show() { textpack_show "$PAGE_LAYOUT_PACK" "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+# Hook check_site: runs the page-layout gate for the site $1.
 candidate_page_layout_check_site() { textpack_check_site "$PAGE_LAYOUT_PACK" page_layout_gate "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "layout footer scroll header" "$1"; }
+# Hook targets: prints each existing file the page-layout run will overwrite, one per line.
 candidate_page_layout_targets() { textpack_targets "$PAGE_LAYOUT_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+# Hook summary: prints the count lines of the page-layout candidate.
 candidate_page_layout_summary() { listing_summary "${#PAGE_LAYOUT_SITES[@]}"; }
+# Hook write: copies the staged page-layout files into place and prints one line each.
 candidate_page_layout_write() { textpack_write "$PAGE_LAYOUT_PACK" "$PAGE_LAYOUT_REL" "$PAGE_LAYOUT_CONFIG_REL" "${PAGE_LAYOUT_SITES[@]}"; }
+# Hook next: prints the step to run after the page-layout write.
 candidate_page_layout_next() { textpack_next; }
 
 # ---- candidate: footer-styles
@@ -1459,17 +1529,29 @@ stylepack_check_site() {
     fi
 }
 
+# Runs the shared pack gate for the footer-styles pack on the site given in $@.
 footer_styles_gate() { style_pack_gate "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "$@"; }
 
+# Hook describe: prints the one-line --list entry of the footer-styles candidate.
 candidate_footer_styles_describe() { echo "the footer-styles pack: shared _footer.scss, each site's values in _footer-tokens.scss"; }
+# Hook sites: prints the sites in scope of the footer-styles candidate, one per line.
 candidate_footer_styles_sites() { printf '%s\n' "${FOOTER_STYLES_SITES[@]}"; }
+# Hook state: reports whether the footer-styles change is in place (0 when it is, 1 when none of it
+# is).
 candidate_footer_styles_state() { textpack_state "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
+# Hook build: stages the files the footer-styles candidate edits under SCRATCH.
 candidate_footer_styles_build() { textpack_build "$FOOTER_STYLES_PACK" footer_styles_gate "${FOOTER_STYLES_SITES[@]}"; }
+# Hook show: prints the planned footer-styles edits as diffs.
 candidate_footer_styles_show() { textpack_show "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
+# Hook check_site: runs the footer-styles gate for the site $1.
 candidate_footer_styles_check_site() { stylepack_check_site "$FOOTER_STYLES_PACK" footer_styles_gate "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "$1"; }
+# Hook targets: prints each existing file the footer-styles run will overwrite, one per line.
 candidate_footer_styles_targets() { textpack_targets "$FOOTER_STYLES_REL" "${FOOTER_STYLES_SITES[@]}"; }
+# Hook summary: prints the count lines of the footer-styles candidate.
 candidate_footer_styles_summary() { listing_summary "${#FOOTER_STYLES_SITES[@]}"; }
+# Hook write: copies the staged footer-styles files into place and prints one line each.
 candidate_footer_styles_write() { textpack_write "$FOOTER_STYLES_PACK" "$FOOTER_STYLES_REL" "$FOOTER_TOKENS_REL" "${FOOTER_STYLES_SITES[@]}"; }
+# Hook next: prints the step to run after the footer-styles write.
 candidate_footer_styles_next() { textpack_next; }
 
 # ---- candidate: buttons-styles
@@ -1479,17 +1561,29 @@ BUTTONS_STYLES_REL="src/styles/components/_buttons.scss"
 BUTTONS_TOKENS_REL="src/styles/components/_buttons-tokens.scss"
 BUTTONS_STYLES_SITES=(eidetus petlia health-protocol)
 
+# Runs the shared pack gate for the buttons-styles pack on the site given in $@.
 buttons_styles_gate() { style_pack_gate "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "$@"; }
 
+# Hook describe: prints the one-line --list entry of the buttons-styles candidate.
 candidate_buttons_styles_describe() { echo "the buttons-styles pack: shared _buttons.scss, each site's values in _buttons-tokens.scss"; }
+# Hook sites: prints the sites in scope of the buttons-styles candidate, one per line.
 candidate_buttons_styles_sites() { printf '%s\n' "${BUTTONS_STYLES_SITES[@]}"; }
+# Hook state: reports whether the buttons-styles change is in place (0 when it is, 1 when none of it
+# is).
 candidate_buttons_styles_state() { textpack_state "$BUTTONS_STYLES_PACK" "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+# Hook build: stages the files the buttons-styles candidate edits under SCRATCH.
 candidate_buttons_styles_build() { textpack_build "$BUTTONS_STYLES_PACK" buttons_styles_gate "${BUTTONS_STYLES_SITES[@]}"; }
+# Hook show: prints the planned buttons-styles edits as diffs.
 candidate_buttons_styles_show() { textpack_show "$BUTTONS_STYLES_PACK" "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+# Hook check_site: runs the buttons-styles gate for the site $1.
 candidate_buttons_styles_check_site() { stylepack_check_site "$BUTTONS_STYLES_PACK" buttons_styles_gate "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "$1"; }
+# Hook targets: prints each existing file the buttons-styles run will overwrite, one per line.
 candidate_buttons_styles_targets() { textpack_targets "$BUTTONS_STYLES_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+# Hook summary: prints the count lines of the buttons-styles candidate.
 candidate_buttons_styles_summary() { listing_summary "${#BUTTONS_STYLES_SITES[@]}"; }
+# Hook write: copies the staged buttons-styles files into place and prints one line each.
 candidate_buttons_styles_write() { textpack_write "$BUTTONS_STYLES_PACK" "$BUTTONS_STYLES_REL" "$BUTTONS_TOKENS_REL" "${BUTTONS_STYLES_SITES[@]}"; }
+# Hook next: prints the step to run after the buttons-styles write.
 candidate_buttons_styles_next() { textpack_next; }
 
 # ---- candidate: header-styles
@@ -1499,17 +1593,29 @@ HEADER_STYLES_REL="src/styles/components/_header.scss"
 HEADER_TOKENS_REL="src/styles/components/_header-tokens.scss"
 HEADER_STYLES_SITES=(eidetus petlia)
 
+# Runs the shared pack gate for the header-styles pack on the site given in $@.
 header_styles_gate() { style_pack_gate "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "$@"; }
 
+# Hook describe: prints the one-line --list entry of the header-styles candidate.
 candidate_header_styles_describe() { echo "the header-styles pack: shared _header.scss, each site's values in _header-tokens.scss"; }
+# Hook sites: prints the sites in scope of the header-styles candidate, one per line.
 candidate_header_styles_sites() { printf '%s\n' "${HEADER_STYLES_SITES[@]}"; }
+# Hook state: reports whether the header-styles change is in place (0 when it is, 1 when none of it
+# is).
 candidate_header_styles_state() { textpack_state "$HEADER_STYLES_PACK" "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "${HEADER_STYLES_SITES[@]}"; }
+# Hook build: stages the files the header-styles candidate edits under SCRATCH.
 candidate_header_styles_build() { textpack_build "$HEADER_STYLES_PACK" header_styles_gate "${HEADER_STYLES_SITES[@]}"; }
+# Hook show: prints the planned header-styles edits as diffs.
 candidate_header_styles_show() { textpack_show "$HEADER_STYLES_PACK" "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "${HEADER_STYLES_SITES[@]}"; }
+# Hook check_site: runs the header-styles gate for the site $1.
 candidate_header_styles_check_site() { stylepack_check_site "$HEADER_STYLES_PACK" header_styles_gate "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "$1"; }
+# Hook targets: prints each existing file the header-styles run will overwrite, one per line.
 candidate_header_styles_targets() { textpack_targets "$HEADER_STYLES_REL" "${HEADER_STYLES_SITES[@]}"; }
+# Hook summary: prints the count lines of the header-styles candidate.
 candidate_header_styles_summary() { listing_summary "${#HEADER_STYLES_SITES[@]}"; }
+# Hook write: copies the staged header-styles files into place and prints one line each.
 candidate_header_styles_write() { textpack_write "$HEADER_STYLES_PACK" "$HEADER_STYLES_REL" "$HEADER_TOKENS_REL" "${HEADER_STYLES_SITES[@]}"; }
+# Hook next: prints the step to run after the header-styles write.
 candidate_header_styles_next() { textpack_next; }
 
 # ---- candidate: sections-styles
@@ -1519,17 +1625,29 @@ SECTIONS_STYLES_REL="src/styles/components/_sections.scss"
 SECTIONS_TOKENS_REL="src/styles/components/_sections-tokens.scss"
 SECTIONS_STYLES_SITES=(eidetus petlia)
 
+# Runs the shared pack gate for the sections-styles pack on the site given in $@.
 sections_styles_gate() { style_pack_gate "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "$@"; }
 
+# Hook describe: prints the one-line --list entry of the sections-styles candidate.
 candidate_sections_styles_describe() { echo "the sections-styles pack: shared _sections.scss, each site's values in _sections-tokens.scss"; }
+# Hook sites: prints the sites in scope of the sections-styles candidate, one per line.
 candidate_sections_styles_sites() { printf '%s\n' "${SECTIONS_STYLES_SITES[@]}"; }
+# Hook state: reports whether the sections-styles change is in place (0 when it is, 1 when none of
+# it is).
 candidate_sections_styles_state() { textpack_state "$SECTIONS_STYLES_PACK" "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+# Hook build: stages the files the sections-styles candidate edits under SCRATCH.
 candidate_sections_styles_build() { textpack_build "$SECTIONS_STYLES_PACK" sections_styles_gate "${SECTIONS_STYLES_SITES[@]}"; }
+# Hook show: prints the planned sections-styles edits as diffs.
 candidate_sections_styles_show() { textpack_show "$SECTIONS_STYLES_PACK" "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+# Hook check_site: runs the sections-styles gate for the site $1.
 candidate_sections_styles_check_site() { stylepack_check_site "$SECTIONS_STYLES_PACK" sections_styles_gate "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "$1"; }
+# Hook targets: prints each existing file the sections-styles run will overwrite, one per line.
 candidate_sections_styles_targets() { textpack_targets "$SECTIONS_STYLES_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+# Hook summary: prints the count lines of the sections-styles candidate.
 candidate_sections_styles_summary() { listing_summary "${#SECTIONS_STYLES_SITES[@]}"; }
+# Hook write: copies the staged sections-styles files into place and prints one line each.
 candidate_sections_styles_write() { textpack_write "$SECTIONS_STYLES_PACK" "$SECTIONS_STYLES_REL" "$SECTIONS_TOKENS_REL" "${SECTIONS_STYLES_SITES[@]}"; }
+# Hook next: prints the step to run after the sections-styles write.
 candidate_sections_styles_next() { textpack_next; }
 
 # ---- candidate: scroll-shared
@@ -1624,10 +1742,12 @@ sys.exit(main())
 PY
 }
 
+# Hook describe: prints the one-line --list entry of the scroll-shared candidate.
 candidate_scroll_shared_describe() {
     echo "the scroll pack: utils/scroll.ts becomes utils/scrollToTop.ts, ScrollToTop.tsx and useScrolledPast.ts from the pack"
 }
 
+# Hook sites: prints the sites in scope of the scroll-shared candidate, one per line.
 candidate_scroll_shared_sites() {
     printf '%s\n' "${SCROLL_SITES[@]}"
 }
@@ -1706,6 +1826,7 @@ candidate_scroll_shared_check_site() {
     fi
 }
 
+# Hook targets: prints each existing file the scroll-shared run will overwrite, one per line.
 candidate_scroll_shared_targets() {
     local site rel
     for site in "${SCROLL_SITES[@]}"; do
@@ -1719,6 +1840,7 @@ candidate_scroll_shared_targets() {
     echo "${SCRIPT_DIR}/config.sh"
 }
 
+# Hook summary: prints the count lines of the scroll-shared candidate.
 candidate_scroll_shared_summary() {
     listing_summary "${#SCROLL_SITES[@]}"
 }
@@ -1747,6 +1869,7 @@ candidate_scroll_shared_write() {
     echo "wrote ${SCRIPT_DIR}/config.sh"
 }
 
+# Hook next: prints the step to run after the scroll-shared write.
 candidate_scroll_shared_next() {
     echo "next: bash ${SCRIPT_DIR}/site.sh drift, then bash ${SCRIPT_DIR}/site.sh verify, then commit in each site named above and config.sh in the toolkit"
 }
