@@ -79,6 +79,7 @@ def read_tsv(path: Path, columns: int) -> list[list[str]]:
     return rows
 
 
+# Returns the rows of the inventory TSV at PATH.
 def read_inventory(path: Path) -> list[Row]:
     return [Row(f[0], f[1], int(f[2]), f[3], f[4]) for f in read_tsv(path, 5)]
 
@@ -116,6 +117,7 @@ def layer_of(path: str) -> str:
     return "other"
 
 
+# Returns True when PROJECT names a profile rather than a site.
 def is_profile(project: str) -> bool:
     return project.startswith(PROFILE_PREFIX)
 
@@ -183,10 +185,12 @@ def retired_bytes(group: Group) -> int:
     return group.size * max(len(group.sites) - 1, 0) if group.sites else 0
 
 
+# Returns GROUP's members as `project:path`, joined by `|`.
 def members_text(group: Group) -> str:
     return "|".join(f"{project}:{path}" for project, path in group.members)
 
 
+# Writes the tab-separated group tables for EXACT and NORMALIZED into OUT_DIR.
 def write_files(out_dir: Path, exact: list[Group], normalized: list[Group]) -> None:
     lines = [
         "\t".join(
@@ -213,6 +217,7 @@ def where(group: Group) -> str:
     return "; ".join(f"`{project}:{path}`" for project, path in group.members)
 
 
+# Returns the lines of the markdown report for the given groups, tools and counts.
 def render_report(
     exact: list[Group],
     normalized: list[Group],
@@ -383,6 +388,7 @@ def build_divergences(rows: list[Row], load: Loader) -> list[Divergence]:
     return results
 
 
+# Returns PATH with each `/` replaced by `__`, for use in a file name.
 def slug(path: str) -> str:
     return path.replace("/", "__")
 
@@ -462,6 +468,7 @@ def render_line_sets(sets: list[LineSet]) -> str:
     return "\n".join(out)
 
 
+# Writes config_lines.tsv and config_lines.md for SETS into OUT_DIR.
 def write_line_sets(out_dir: Path, sets: list[LineSet]) -> None:
     lines = [f"{e.path}\t{line}\t{len(projects)}\t{len(e.holders)}\t{','.join(projects)}"
              for e in sets for line, projects in e.lines]
@@ -473,6 +480,7 @@ def make_loader(root: Path, toolkit: Path) -> Loader:
     """Return a loader that reads a committed blob as UTF-8 text, or None."""
     cache: dict[tuple[str, str], str | None] = {}
 
+    # Returns the text of PATH in PROJECT as committed at HEAD, cached by (project, path).
     def load(project: str, path: str) -> str | None:
         key = (project, path)
         if key not in cache:
@@ -514,6 +522,8 @@ def render_diverge(rows: list[list[str]] | None) -> list[str]:
     return out
 
 
+# Writes the report table of EXACT and NORMALIZED groups into OUT_DIR, leaving out shared groups
+# held by fewer than two profiles.
 def write_report_tsv(out_dir: Path, exact: list[Group], normalized: list[Group]) -> None:
     lines = ["\t".join(("id", "class", "status", "layer", "projects", "retired_bytes", "members"))]
     for g in exact:
@@ -527,6 +537,8 @@ def write_report_tsv(out_dir: Path, exact: list[Group], normalized: list[Group])
     (out_dir / "shared_candidates.tsv").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
+# Reads the inventory files in args.dir; returns the exact groups, the normalized groups and the
+# tools rows.
 def load(args: argparse.Namespace) -> tuple[list[Group], list[Group], list[list[str]]]:
     in_dir = Path(args.dir)
     rows = read_inventory(in_dir / "inventory.tsv")
@@ -538,6 +550,8 @@ def load(args: argparse.Namespace) -> tuple[list[Group], list[Group], list[list[
     return exact, normalized, tools
 
 
+# Runs the command named on the command line (files, diverge, config or report) and returns its exit
+# status.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("files", "diverge", "config", "report"))

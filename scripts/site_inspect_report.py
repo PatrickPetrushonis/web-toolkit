@@ -82,6 +82,7 @@ class File(NamedTuple):
 
 class Counters:
     """Each field has its own meaning, printed in the summary."""
+    # Starts every count at zero.
     def __init__(self) -> None:
         self.files = 0        # regular files read from the archive
         self.text = 0         # files held as text
@@ -166,6 +167,7 @@ def load_profiles(root: Path, counters: Counters) -> list[Profile]:
     return profiles
 
 
+# Returns the (key, value) pairs of the tab-separated git facts file at PATH.
 def read_git(path: Path) -> list[tuple[str, str]]:
     rows = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -174,10 +176,12 @@ def read_git(path: Path) -> list[tuple[str, str]]:
     return rows
 
 
+# Returns VALUE as text that is safe inside a markdown table cell.
 def cell(value: object) -> str:
     return str(value).replace("|", "\\|").replace("\n", " ")
 
 
+# Returns the markdown table lines for HEADERS and ROWS.
 def table(headers: list[str], rows: list[list[object]]) -> list[str]:
     out = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
     for row in rows:
@@ -185,6 +189,7 @@ def table(headers: list[str], rows: list[list[object]]) -> list[str]:
     return out
 
 
+# Returns the first CAP of ITEMS in backticks, with a count of the rest, or `(none)`.
 def capped(items: list[str], cap: int = LIST_CAP) -> str:
     if not items:
         return "(none)"
@@ -192,6 +197,7 @@ def capped(items: list[str], cap: int = LIST_CAP) -> str:
     return shown + (f" (+{len(items) - cap} more)" if len(items) > cap else "")
 
 
+# Returns the lowercase extension of PATH without its dot, or `(none)`.
 def kind_of(path: str) -> str:
     ext = Path(path).suffix.lower()
     return ext[1:] if ext else "(none)"
@@ -239,10 +245,12 @@ class Style(NamedTuple):
     tab_lines: int
 
 
+# Returns True when LINE closes every (, [ and { it opens.
 def balanced(line: str) -> bool:
     return line.count("(") == line.count(")") and line.count("[") == line.count("]") and line.count("{") == line.count("}")
 
 
+# Returns the statement termination and indentation counts for the (name, text) SEGMENTS.
 def measure(segments: list[tuple[str, str]]) -> Style:
     term = unterm = single = double = tabs = 0
     samples: list[str] = []
@@ -284,6 +292,7 @@ def measure(segments: list[tuple[str, str]]) -> Style:
     return Style(term, unterm, tuple(samples), single, double, tuple(widths), tabs)
 
 
+# Returns `tab`, `none` or the space width that STYLE's indented lines use.
 def indent_unit(style: Style) -> str:
     if style.tab_lines > len(style.space_widths):
         return "tab"
@@ -294,6 +303,7 @@ def indent_unit(style: Style) -> str:
     return f"{frequent[0] if frequent else min(counts)} spaces"
 
 
+# Returns `mixed`, `semicolons` or `none` from the terminated and unterminated counts of STYLE.
 def verdict(style: Style) -> str:
     if style.terminated and style.unterminated:
         return "mixed"
@@ -306,6 +316,7 @@ def verdict(style: Style) -> str:
 
 # ---- facts per file kind
 
+# Returns the front matter, script and style facts of an .astro FILE.
 def astro_facts(file: File) -> dict:
     text = (file.text or "").lstrip("\ufeff")
     match = re.match(r"\s*---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
@@ -340,6 +351,7 @@ def specifiers(code: str) -> list[str]:
     return sorted({g for match in re.findall(pattern, code) for g in match if g})
 
 
+# Returns the imports and the sorted export names of a module FILE.
 def code_facts(file: File) -> dict:
     text = file.text or ""
     names = re.findall(r"\bexport\s+(?:async\s+)?(?:const|let|var|function\*?|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)", text)
@@ -348,11 +360,13 @@ def code_facts(file: File) -> dict:
     return {"imports": specifiers(text), "exports": sorted(set(names))}
 
 
+# Returns TEXT without its /* */ and // comments.
 def strip_scss_comments(text: str) -> str:
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return re.sub(r"(?m)(?<![:\"'(])//.*$", "", text)
 
 
+# Returns the @use, @forward and @import targets and the classes of a stylesheet FILE.
 def scss_facts(file: File) -> dict:
     text = strip_scss_comments(file.text or "")
     uses = re.findall(r"(?m)^\s*@(?:use|forward|import)\s+([^;]+);", text)
@@ -371,6 +385,7 @@ def scss_facts(file: File) -> dict:
     }
 
 
+# Returns the keys of FILE's front matter, in order.
 def frontmatter_keys(file: File) -> list[str]:
     match = re.match(r"---[ \t]*\n(.*?)\n---", (file.text or "").lstrip("\ufeff"), re.S)
     return re.findall(r"(?m)^([A-Za-z_][\w-]*)\s*:", match.group(1)) if match else []
@@ -378,6 +393,7 @@ def frontmatter_keys(file: File) -> list[str]:
 
 # ---- import resolution
 
+# Returns TEXT without // and /* */ comments and trailing commas, so json.loads can read it.
 def strip_json_comments(text: str) -> str:
     text = re.sub(r"(?m)^\s*//.*$", "", text)
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
@@ -439,11 +455,13 @@ def resolve(tree: dict[str, File], importer: str, spec: str, aliases: dict[str, 
 
 # ---- sections
 
+# Returns section 1, the git facts.
 def section_git(rows: list[tuple[str, str]]) -> list[str]:
     out = ["## 1 Git", "", "Read from the repository. Remote refs are the local copies; no fetch ran.", ""]
     return out + table(["key", "value"], [[k, v] for k, v in rows]) + [""]
 
 
+# Returns section 2, files and bytes per top-level folder.
 def section_layout(tree: dict[str, File]) -> list[str]:
     top: dict[str, list[File]] = {}
     for f in tree.values():
@@ -461,6 +479,7 @@ def section_layout(tree: dict[str, File]) -> list[str]:
     return out
 
 
+# Returns section 3, package.json and its lockfile.
 def section_package(tree: dict[str, File]) -> list[str]:
     out = ["## 3 package.json and lockfile", ""]
     pkg = tree.get("package.json")
@@ -491,6 +510,7 @@ def section_package(tree: dict[str, File]) -> list[str]:
     return out
 
 
+# Returns section 4, the configuration files, printed when at most CONFIG_CAP bytes.
 def section_config(tree: dict[str, File]) -> list[str]:
     out = ["## 4 Configuration files", "", f"Printed when at most {CONFIG_CAP} bytes.", ""]
     paths = sorted(p for p in tree if CONFIG_RE.match(p))
@@ -514,6 +534,7 @@ def section_config(tree: dict[str, File]) -> list[str]:
     return out
 
 
+# Returns section 5, the statement termination and indentation of the source files.
 def section_style(tree: dict[str, File], styles: dict[str, Style]) -> list[str]:
     out = ["## 5 Source style", ""]
     out += [
@@ -559,6 +580,7 @@ def section_style(tree: dict[str, File], styles: dict[str, Style]) -> list[str]:
     return out
 
 
+# Returns section 6, the .astro files.
 def section_astro(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     out = ["## 6 Astro files", ""]
     paths = sorted(p for p in facts if p.endswith(".astro"))
@@ -578,6 +600,7 @@ def section_astro(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     return out
 
 
+# Returns section 7, the imports and exports of the TypeScript and JavaScript modules.
 def section_modules(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     out = ["## 7 TypeScript and JavaScript modules", ""]
     paths = sorted(p for p in facts if Path(p).suffix.lower() in CODE_EXT)
@@ -587,6 +610,7 @@ def section_modules(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     return out + table(["file", "lines", "imports", "exports"], rows) + [""]
 
 
+# Returns section 8, the stylesheets.
 def section_scss(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     out = ["## 8 Styles", ""]
     paths = sorted(p for p in facts if p.endswith((".scss", ".css")))
@@ -601,6 +625,7 @@ def section_scss(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     return out
 
 
+# Returns the section that lists each file's importers and the imports that resolve to no file.
 def section_imports(tree: dict[str, File], facts: dict[str, dict], aliases: dict[str, list[str]]) -> list[str]:
     importers: dict[str, list[str]] = {}
     unresolved: list[tuple[str, str]] = []
@@ -631,6 +656,8 @@ def section_imports(tree: dict[str, File], facts: dict[str, dict], aliases: dict
     return out
 
 
+# Returns how the SITE file stands against the PROF file (absent, identical or different) and counts
+# the comparison.
 def path_state(site: File | None, prof: File | None, counters: Counters) -> str:
     if site is None:
         return "absent in site"
@@ -645,6 +672,8 @@ def path_state(site: File | None, prof: File | None, counters: Counters) -> str:
     return "differs (binary)"
 
 
+# Returns the manifest's always_copy, hand_authored, markers, required and packs entries, with any
+# entry of the wrong type left out.
 def manifest_sets(manifest: dict) -> dict:
     return {
         "always_copy": [p for p in manifest.get("always_copy", []) if isinstance(p, str)],
@@ -655,6 +684,7 @@ def manifest_sets(manifest: dict) -> dict:
     }
 
 
+# Returns section 10, the profile's manifest and the state of each path it lists.
 def section_manifest(tree: dict[str, File], own: Profile, counters: Counters) -> list[str]:
     ms = manifest_sets(own.manifest)
     known = {"always_copy", "hand_authored", "structural_markers", "required_lines", "packs"}
@@ -697,6 +727,7 @@ def diff_block(path: str, prof: File, site: File) -> list[str]:
     return [f"#### `{path}`", "", "````diff", *lines, "````", ""]
 
 
+# Returns section 11, every profile's files against the project.
 def section_profiles(tree: dict[str, File], profiles: list[Profile], counters: Counters) -> list[str]:
     out = ["## 11 Every profile against the project", "",
            "For each profile directory: the profile files whose path exists in the project, and their state.",
@@ -721,6 +752,7 @@ def section_profiles(tree: dict[str, File], profiles: list[Profile], counters: C
     return out
 
 
+# Returns section 12, every profile's pack files against the project.
 def section_packs(tree: dict[str, File], profiles: list[Profile], counters: Counters) -> list[str]:
     out = ["## 12 Pack files against the project", "",
            "For each pack file of each profile: the state of the same path in the project, and the project files that share its base name (extension removed) at another path.", ""]
@@ -744,6 +776,7 @@ def section_packs(tree: dict[str, File], profiles: list[Profile], counters: Coun
     return out
 
 
+# Returns section 13, the rendering stack the project declares.
 def section_stack(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     out = ["## 13 Rendering stack", ""]
     pkg = tree.get("package.json")
@@ -765,6 +798,7 @@ def section_stack(tree: dict[str, File], facts: dict[str, dict]) -> list[str]:
     return out
 
 
+# Returns section 14, the tracked files by top-level folder.
 def section_files(tree: dict[str, File]) -> list[str]:
     out = ["## 14 Tracked files", "", "The same list, with every file, is in the `_files.tsv` next to this report.", ""]
     groups: dict[str, list[File]] = {}
@@ -776,6 +810,7 @@ def section_files(tree: dict[str, File]) -> list[str]:
     return out
 
 
+# Reads the archive and facts named on the command line, writes the report and returns 0.
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)

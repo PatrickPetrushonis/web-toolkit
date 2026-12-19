@@ -145,10 +145,12 @@ class Member(NamedTuple):
 class Variant(NamedTuple):
     members: tuple[Member, ...]
 
+    # Returns the sorted names of the sites that hold this variant.
     @property
     def sites(self) -> tuple[str, ...]:
         return tuple(sorted({m.site for m in self.members}))
 
+    # Returns the text of this variant, which its first member holds.
     @property
     def text(self) -> str:
         return self.members[0].text
@@ -156,6 +158,7 @@ class Variant(NamedTuple):
 
 class Counters:
     """Counts with one meaning each; printed by main."""
+    # Starts every count at zero.
     def __init__(self) -> None:
         self.sites = 0
         self.files = 0
@@ -175,6 +178,7 @@ def normalize(text: str) -> str:
     return "\n".join(lines) + ("\n" if lines else "")
 
 
+# Returns `scss` for a stylesheet path and `ts` for any other.
 def kind_of_ext(path: str) -> str:
     return "scss" if path.endswith(STYLE_EXT) else "ts"
 
@@ -248,6 +252,7 @@ def mask_ts(text: str) -> tuple[str, list[str]]:
     text and the replaced literals in order."""
     tokens: list[str] = []
 
+    # Records the match in `tokens` and returns its placeholder.
     def repl(match: re.Match) -> str:
         if match.group(1) is not None:
             tokens.append(match.group(1))
@@ -263,6 +268,7 @@ def mask_scss(pattern: re.Pattern, text: str) -> tuple[str, list[str]]:
     and the replaced values in order."""
     tokens: list[str] = []
 
+    # Records the match, with its hex colors lowercased, in `tokens` and returns its placeholder.
     def repl(match: re.Match) -> str:
         tokens.append(HEX_COLOR.sub(lambda h: h.group(0).lower(), match.group(1)))
         return "§"
@@ -275,6 +281,7 @@ class Verdict(NamedTuple):
     pairs: tuple[tuple[str, str], ...]   # differing literals, reference first
 
 
+# Returns the (reference, other) pairs, position by position, that are not equal.
 def differing(reference: list[str], other: list[str]) -> tuple[tuple[str, str], ...]:
     return tuple((a, b) for a, b in zip(reference, other) if a != b)
 
@@ -357,6 +364,8 @@ def build_groups(trees: dict[str, dict[str, str]]) -> list[Group]:
     return groups
 
 
+# Returns PARTS with every run of characters outside letters, digits, `.`, `_` and `-` replaced by
+# `_`, joined by `__`, for use in a file name.
 def slug(*parts: str) -> str:
     return "__".join(re.sub(r"[^\w.-]+", "_", p) for p in parts)
 
@@ -480,6 +489,7 @@ def render_group(group: Group, results: list[Compared], matrix: list[list[int]])
     return lines
 
 
+# Returns the table rows for GROUPS whose file exists in one site only.
 def render_singles(groups: list[Group]) -> list[str]:
     rows = ["| kind | role | file | site | path | lines |", "|---|---|---|---|---|---|"]
     for g in groups:
@@ -488,6 +498,7 @@ def render_singles(groups: list[Group]) -> list[str]:
     return rows
 
 
+# Returns the table rows for GROUPS whose file is identical in every site that holds it.
 def render_identical(groups: list[Group]) -> list[str]:
     rows = ["| kind | role | file | sites | lines |", "|---|---|---|---|---|"]
     for g in groups:
@@ -602,10 +613,12 @@ def find_palette(tree: dict[str, str]) -> Palette | None:
     return None
 
 
+# Returns VALUE as JSON with sorted keys, for comparing two values.
 def canon(value: object) -> str:
     return json.dumps(value, sort_keys=True)
 
 
+# Returns the report lines for the `$color-map` of each site; a site without a literal map is named.
 def render_palette(palettes: dict[str, Palette | None]) -> list[str]:
     lines = ["## Palette (`$color-map`)", ""]
     have = {s: p for s, p in palettes.items() if p is not None}
@@ -683,10 +696,12 @@ def render_color_refs(trees: dict[str, dict[str, str]], palettes: dict[str, Pale
 
 # ---------------------------------------------------------------- tokens and loading
 
+# Returns True when the token NAME is listed in TOKEN_NAMES or matches a TOKEN_PATTERNS pattern.
 def wanted_token(name: str) -> bool:
     return name in TOKEN_NAMES or any(p.match(name) for p in TOKEN_PATTERNS)
 
 
+# Returns the report lines that compare the wanted tokens and mixins across the sites in TREES.
 def render_tokens(trees: dict[str, dict[str, str]]) -> list[str]:
     sites = sorted(trees)
     values: dict[str, dict[str, list[str]]] = {}
@@ -717,6 +732,7 @@ def render_tokens(trees: dict[str, dict[str, str]]) -> list[str]:
     return lines
 
 
+# Returns the report lines that show how each site in TREES loads its styles.
 def render_loading(trees: dict[str, dict[str, str]]) -> list[str]:
     sites = sorted(trees)
     lines = ["## How each site loads its styles", ""]
@@ -758,6 +774,7 @@ def render_loading(trees: dict[str, dict[str, str]]) -> list[str]:
     return lines
 
 
+# Returns the report table of header, footer and layout features each site's components match.
 def render_layout(trees: dict[str, dict[str, str]]) -> list[str]:
     lines = ["## Layout, header and footer features", "",
              "`x` marks a file that matches the pattern. Files are the header, footer and layout components of each site.", "",
@@ -777,6 +794,7 @@ def render_layout(trees: dict[str, dict[str, str]]) -> list[str]:
 
 # ---------------------------------------------------------------- main
 
+# Returns one tab-separated line per compared variant of GROUP.
 def tsv_rows(group: Group, results: list[Compared]) -> list[str]:
     rows = []
     for r in results:
@@ -788,6 +806,7 @@ def tsv_rows(group: Group, results: list[Compared]) -> list[str]:
     return rows
 
 
+# Reads the scratch and sites directories and writes the report into --out; returns 0.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Report for shell_audit.sh")
     parser.add_argument("--scratch", required=True, type=Path)
