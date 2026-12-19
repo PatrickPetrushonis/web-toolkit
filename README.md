@@ -124,7 +124,7 @@ afterward and each script refuses to start under `EUID 0`.
 | `site_css_check.sh` | One project, any profile, with `node_modules` | `record` builds the project and hashes the CSS it emits; `compare` builds again and checks the hashes against that record, under `logs/shared/css/` |
 | `site_images.py` | One or more projects, any profile | Converts each project's tracked PNG and JPEG images to WebP (a JPEG lossy at quality 78, a PNG lossless, the EXIF orientation applied, the longest edge capped at 2000 pixels) and rewrites every reference to them. It leaves an icon, a manifest entry, a share image, a file with no static reference, a file whose path a template or glob can build and an animated PNG alone, each with its reason in the report. A dry run unless `--apply`, which refuses a project with uncommitted changes and restores every file when a step fails; writes the report to `logs/site_images_<UTC timestamp>.txt` |
 | `lint.sh` | The toolkit's own scripts | Runs shellcheck at warning level over every `.sh` file under `scripts/` and a syntax check over every `.py` file; exits non-zero when one has a finding |
-| `site_migrate.sh`, `layout_review.sh`, `color_audit.sh` | A site moving onto a profile | Migration phases and audits of a site against its original build; see "Migration and audit scripts" below |
+| `site_migrate.sh`, `layout_review.sh`, `layout_review_helper.py`, `color_audit.sh` | A site moving onto a profile | Migration phases and audits of a site against its original build; see "Migration and audit scripts" below |
 
 `site_init.sh`, `site_update.sh` and `site_convert.sh` require both `--master-config`
 (the profiles root) and `--profile` (which one), and default to a
