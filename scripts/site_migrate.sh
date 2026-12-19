@@ -5,11 +5,20 @@
 #   clean   git rm -f the pre-migration files listed for SITE, modified or not (stages the deletions only)
 #   fixaudit  npm audit fix (lockfile only, no --force), then npm audit and the diff stat
 #   audit   color audit: the colors of the build at the pre-migration commit against the current build
-#   layout  layout and type audit (layout_audit.py) of the builds the audit phase leaves in /tmp/color_audit_SITE
+#   layout  layout and type audit (layout_audit.py) of the builds the audit phase leaves in logs/color_audit/SITE
 #   verify  stale references, style checker, lint, npm audit (high and up), build, built-CSS scan, color audit, layout audit
-# Output goes to the terminal and to /tmp/SITE_PHASE.log. No commits, no pushes.
+# Output goes to the terminal and to logs/migrate/SITE_PHASE.log under the toolkit root. No commits, no pushes.
 # No -e: runs every check and reports each; see summary.
 set -uo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+  echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+  exit 1
+fi
+if [[ $EUID -eq 0 ]]; then
+  echo "ERROR: do not run this with sudo, it creates files a normal user needs to own." >&2
+  exit 1
+fi
 
 # The sibling scripts (color_audit.sh, color_audit.py, layout_audit.py) are found next to this file.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,7 +30,7 @@ PHASE="${2:-}"
 ROOT="$HOME/Documents/Scripts"
 TOOLKIT="$ROOT/web-toolkit"
 DIR="$ROOT/$SITE"
-LOG="/tmp/${SITE}_${PHASE}.log"
+LOG="$TOOLKIT/logs/migrate/${SITE}_${PHASE}.log"
 
 usage() {
   echo "Usage: $0 SITE {apply|deps|clean|fixaudit|audit|layout|verify}" >&2
@@ -159,16 +168,22 @@ phase_audit() {
     echo "Unknown: the original theme of $SITE; add it to original_theme() in site_migrate.sh"
     return 1
   fi
-  [ -f "$SCRIPT_DIR/color_audit.sh" ] && [ -f "$SCRIPT_DIR/color_audit.py" ] || { echo "ABORT: color_audit.sh or color_audit.py missing from $SCRIPT_DIR"; return 1; }
+  if [ ! -f "$SCRIPT_DIR/color_audit.sh" ] || [ ! -f "$SCRIPT_DIR/color_audit.py" ]; then
+    echo "ABORT: color_audit.sh or color_audit.py missing from $SCRIPT_DIR"
+    return 1
+  fi
   [ "$ref" = auto ] || echo "original ref: $ref"
   bash "$SCRIPT_DIR/color_audit.sh" "$SITE" "$ref" "$theme"
 }
 
-# Layout and type audit of the original and current builds that phase_audit left in /tmp/color_audit_SITE.
+# Layout and type audit of the original and current builds that phase_audit left in logs/color_audit/SITE.
 # Returns layout_audit.py's status: 0 no unlisted difference, 1 a difference or a missing precondition.
 phase_layout() {
-  local work="/tmp/color_audit_$SITE" prof="$DIR/docs/style_profile_${SITE//[-.]/_}.md"
-  [ -f "$work/old/dist/index.html" ] && [ -f "$work/new/dist/index.html" ] || { echo "ABORT: $work holds no builds; run the audit phase first"; return 1; }
+  local work="$TOOLKIT/logs/color_audit/$SITE" prof="$DIR/docs/style_profile_${SITE//[-.]/_}.md"
+  if [ ! -f "$work/old/dist/index.html" ] || [ ! -f "$work/new/dist/index.html" ]; then
+    echo "ABORT: $work holds no builds; run the audit phase first"
+    return 1
+  fi
   [ -f "$SCRIPT_DIR/layout_audit.py" ] || { echo "ABORT: layout_audit.py missing from $SCRIPT_DIR"; return 1; }
   [ -x "$LAYOUT_PY" ] || {
     echo "ABORT: $LAYOUT_PY missing; create it with: python3 -m venv ~/.venvs/layout_audit && ~/.venvs/layout_audit/bin/pip install playwright && ~/.venvs/layout_audit/bin/playwright install chromium"
@@ -237,6 +252,7 @@ phase_verify() {
   return "$fail"
 }
 
+mkdir -p -- "$TOOLKIT/logs/migrate" || exit 1
 { "phase_$PHASE"; } 2>&1 | tee "$LOG"
 rc=${PIPESTATUS[0]}
 echo "log: $LOG (rc=$rc)"

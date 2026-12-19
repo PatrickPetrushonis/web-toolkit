@@ -6,7 +6,7 @@ usage: layout_audit.py OLD_TREE NEW_TREE [PROFILE] [--tolerance PX] [--report FI
                        [--probe SELECTOR] [--no-crawl]
 
 OLD_TREE and NEW_TREE are project directories that each hold a built `dist/`
-(the trees `color_audit.sh` builds under /tmp/color_audit_<site>/old and /new).
+(the trees `color_audit.sh` builds under logs/color_audit/<site>/old and /new).
 Each `dist/` is served from a local static server on its own port, at the base
 path its `index.html` loads assets from, with the single-page fallback of a
 client-routed site. Every route is opened at every width in a Chromium that

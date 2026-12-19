@@ -341,7 +341,7 @@ stage_pack_config() {
     elif ! bash -n "${SCRATCH}/config.sh"; then
         echo "FAIL  the edited config.sh does not parse"
         EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
-    elif ! ( SCRIPTS_DIR="$SCRIPT_DIR"; source "${SCRATCH}/config.sh"; for site in "$@"; do pack_listed "$site" "$pack" || exit 1; done ); then
+    elif ! ( export SCRIPTS_DIR="$SCRIPT_DIR"; source "${SCRATCH}/config.sh"; for site in "$@"; do pack_listed "$site" "$pack" || exit 1; done ); then
         echo "FAIL  the edited config.sh does not list every site for the ${pack} pack"
         EDIT_FAILURES=$(( EDIT_FAILURES + 1 ))
     fi

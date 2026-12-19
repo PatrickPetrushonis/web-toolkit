@@ -100,6 +100,7 @@ web/
     ├── site_inspect_report.py
     ├── site_css_check.sh
     ├── site_images.py
+    ├── lint.sh
     ├── config.sh
     └── lib/
         └── common.sh
@@ -112,9 +113,8 @@ consistent, since the two aren't interchangeable mid-session without
 adjusting every relative `--master-config`/`--target`/`--source` path
 you pass in.
 
-Per this project's repo conventions, a `scripts/` directory is expected
-to carry its own `scripts/lint.sh` (the `llm/scripts/lint.sh` template
-pattern). No `lint.sh` is tracked in `scripts/` yet.
+`scripts/lint.sh` runs shellcheck (warnings and errors) over every `.sh` file under
+`scripts/` and a syntax check over every `.py` file, and exits non-zero when one has a finding.
 
 ## Prerequisites
 
@@ -544,7 +544,7 @@ committed separately.
 
 These scripts move a site onto a profile and compare the result with the
 site's original build. None commits or pushes. Output goes to the terminal
-and to `/tmp/SITE_PHASE.log`.
+and to `logs/migrate/SITE_PHASE.log`.
 
 ```bash
 ./scripts/site_migrate.sh SITE verify
@@ -1029,6 +1029,8 @@ should resolve relative to the script's own location, not the caller's
 cwd).
 
 `site.sh` saves each project's full output to `logs/site/PROJECT.COMMAND.txt`.
+`site_migrate.sh` writes `logs/migrate/SITE_PHASE.log`, `color_audit.sh` builds its two trees under
+`logs/color_audit/SITE/`, and `layout_review.sh` writes `logs/layout_review/SITE_MODE.txt`.
 The shared-library scripts write under `logs/shared/`, `logs/shared/shell/`,
 `logs/shared/inspect/` and `logs/shared/css/`.
 

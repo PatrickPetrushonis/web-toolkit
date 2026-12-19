@@ -41,6 +41,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --master-config)
             reject_if_already_set MASTER_CONFIG "--master-config given more than once - exactly one master config, not a stack"
+            # shellcheck disable=SC2034  # read by resolve_profile_dir in lib/common.sh
             MASTER_CONFIG="$2"; shift 2 ;;
         --profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"

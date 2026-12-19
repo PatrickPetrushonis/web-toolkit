@@ -759,6 +759,7 @@ check_deploy_branch() {
         log_info "deploy branch matches profile: $expected"
     else
         log_warn "target's default branch is '$actual' but profile '$PROFILE' deploys from '$expected'; the workflow would never trigger"
+        # shellcheck disable=SC2034  # output of this function, read by the caller
         DEPLOY_BRANCH_MISMATCH=1
     fi
     return 0
@@ -771,6 +772,7 @@ check_clean_tree() {
     TARGET_DIRTY=0
     git -C "$target_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
     if [[ -n "$(git -C "$target_dir" status --porcelain -- . 2>/dev/null)" ]]; then
+        # shellcheck disable=SC2034  # output of this function, read by the caller
         TARGET_DIRTY=1
     fi
     return 0

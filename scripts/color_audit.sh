@@ -7,6 +7,15 @@
 # No -e: runs every check and reports each; see summary.
 set -uo pipefail
 
+if (( BASH_VERSINFO[0] < 4 )); then
+  echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+  exit 1
+fi
+if [[ $EUID -eq 0 ]]; then
+  echo "ERROR: do not run this with sudo, it creates files a normal user needs to own." >&2
+  exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SITE_NAME="${1:-}"
 REF="${2:-}"
@@ -16,11 +25,12 @@ if [ -z "$SITE_NAME" ] || [ -z "$REF" ] || [ -z "$THEME" ]; then
   exit 2
 fi
 SITE="$HOME/Documents/Scripts/$SITE_NAME"
-WORK="/tmp/color_audit_$SITE_NAME"
+TOOLKIT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+WORK="$TOOLKIT_ROOT/logs/color_audit/$SITE_NAME"
 
 [ -d "$SITE/.git" ] || { echo "ABORT: $SITE is not a git repo"; exit 1; }
 [ -d "$SITE/node_modules" ] || { echo "ABORT: $SITE has no node_modules"; exit 1; }
-cd "$SITE"
+cd "$SITE" || exit 1
 if [ "$REF" = "auto" ]; then
   # The commit that added _themes.scss is the migration; its parent is the
   # original. A migration that is not committed yet leaves HEAD as the original.
@@ -33,8 +43,8 @@ git rev-parse --verify --quiet "$REF^{commit}" > /dev/null || { echo "ABORT: $RE
 # The sites' build plugins (404 fallback, route pages) read dist/ relative to
 # the project, so each tree is built in its own directory with the default
 # output folder.
-case "$WORK" in /tmp/color_audit_*) rm -rf "$WORK" ;; *) echo "ABORT: unexpected work dir $WORK"; exit 1 ;; esac
-mkdir -p "$WORK/old" "$WORK/new"
+case "$WORK" in "$TOOLKIT_ROOT"/logs/color_audit/?*) rm -rf -- "$WORK" ;; *) echo "ABORT: unexpected work dir $WORK"; exit 1 ;; esac
+mkdir -p -- "$WORK/old" "$WORK/new"
 git archive "$REF" | tar -x -C "$WORK/old"
 tar -C "$SITE" --exclude=./node_modules --exclude=./dist --exclude=./.git -cf - . | tar -x -C "$WORK/new"
 ln -sfn "$SITE/node_modules" "$WORK/old/node_modules"
@@ -48,7 +58,7 @@ if ! ls "$WORK"/old/vite.config.* > /dev/null 2>&1 && [ -f "$WORK/old/app/css/ma
 fi
 if [ "$STATIC_OLD" = 1 ]; then
   echo "== original ($REF) is committed static output; copying it to old/dist"
-  mkdir -p "$WORK/old/dist"
+  mkdir -p -- "$WORK/old/dist"
   for item in index.html 404.html contact app favicon.ico CNAME; do
     [ -e "$WORK/old/$item" ] && cp -R "$WORK/old/$item" "$WORK/old/dist/$item"
   done

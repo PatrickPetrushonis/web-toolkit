@@ -21,6 +21,9 @@ import argparse
 import re
 import sys
 
+if sys.version_info < (3, 10):
+    sys.exit(f"ERROR: Python 3.10+ required (current: {sys.version.split()[0]})")
+
 SECTION = '## 1.5 Pack adoption exceptions'
 SPACING = re.compile(r'^(?:margin|padding)(?:-[a-z-]+)?$|^(?:gap|row-gap|column-gap)$')
 CONTAINERS = ('@media', '@supports', '@layer', '@container', '@keyframes', '@-webkit-keyframes', '@-moz-keyframes')

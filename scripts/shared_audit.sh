@@ -97,7 +97,7 @@ usage() {
 is_text() {
     case "${1##*/}" in
         *.scss|*.css|*.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.md|*.html|*.yml|*.yaml|*.sh|*.py|*.txt|*.svg|*.xml|*.toml) return 0 ;;
-        .nvmrc|.gitignore|.oxlintrc.json|CNAME) return 0 ;;
+        .nvmrc|.gitignore|CNAME) return 0 ;;
     esac
     return 1
 }

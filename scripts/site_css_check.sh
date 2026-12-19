@@ -38,6 +38,7 @@ CC_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CC_SELF="$CC_SCRIPT_DIR/site_css_check.sh"
 
 [[ -f "$CC_SCRIPT_DIR/config.sh" ]] || die "missing config: $CC_SCRIPT_DIR/config.sh"
+# shellcheck disable=SC2034  # read by the sourced config.sh
 SCRIPTS_DIR="$CC_SCRIPT_DIR"
 set +u
 # shellcheck source=/dev/null

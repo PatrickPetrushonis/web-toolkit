@@ -63,6 +63,7 @@ AI_SELF="$AI_SCRIPT_DIR/site_inspect.sh"
 # PROJECTS_DIR, PROJECTS and PROJECT_PROFILE (shared_apply.sh sources it the
 # same way). It is sourced at top level so its associative array stays global,
 # with -u off because its variables are not known to this script.
+# shellcheck disable=SC2034  # read by the sourced config.sh
 SCRIPTS_DIR="$AI_SCRIPT_DIR"
 set +u
 # shellcheck source=/dev/null

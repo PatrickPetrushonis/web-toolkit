@@ -29,6 +29,9 @@ per declaration.
 import re
 import sys
 
+if sys.version_info < (3, 10):
+    sys.exit(f"ERROR: Python 3.10+ required (current: {sys.version.split()[0]})")
+
 NAMED = {'white': '#ffffff', 'black': '#000000', 'transparent': 'transparent'}
 COLOR_PROPS = (
     'color', 'background', 'background-color', 'background-image', 'border',

@@ -98,10 +98,12 @@ class Photo:
 
     @property
     def name(self) -> str:
+        """The file name with its extension."""
         return self.path.name
 
     @property
     def dst(self) -> Path:
+        """The path of the WebP file that replaces this photo."""
         return self.path.with_suffix(".webp")
 
 
@@ -113,6 +115,7 @@ class Project:
     texts: dict[str, str] = field(default_factory=dict)
 
     def converted(self) -> list[Photo]:
+        """The photos this run converts: those with no reason to be kept."""
         return [p for p in self.photos if not p.keep]
 
 
@@ -124,6 +127,7 @@ class Changes:
     removed: dict[Path, bytes] = field(default_factory=dict)
 
     def undo(self) -> None:
+        """Puts back every removed original and edited text, then deletes the WebP files created."""
         for path, data in self.removed.items():
             path.write_bytes(data)
         for path, text in self.edited.items():
@@ -298,6 +302,7 @@ def apply_project(project: Project, changes: Changes) -> None:
 
 
 def size_text(count: int) -> str:
+    """Returns a byte count as KiB below one MiB and as MiB above it."""
     return f"{count / 1024:.0f} KiB" if count < 1024 * 1024 else f"{count / 1048576:.2f} MiB"
 
 
@@ -374,6 +379,7 @@ def run(args: argparse.Namespace) -> list[str]:
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
+    """Returns the validated arguments; a bad value exits with status 2."""
     parser = argparse.ArgumentParser(prog="site_images.py", description="WebP conversion of project images.")
     parser.add_argument("--target", action="append", required=True, metavar="DIR")
     parser.add_argument("--apply", action="store_true")
@@ -386,6 +392,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def main() -> int:
+    """Returns 0 when the run finishes (including nothing to convert) and 1 on a refusal or failure."""
     args = parse(sys.argv[1:])
     status, lines = 0, []
     try:

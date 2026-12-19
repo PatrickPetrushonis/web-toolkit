@@ -2,12 +2,12 @@
 # layout_review.sh SITE gather|verify [ORIGINAL_REF]
 #
 # gather  One read-only data round for a site's differences from its original
-#         build. Writes /tmp/layout_review_SITE_gather.txt.
+#         build. Writes logs/layout_review/SITE_gather.txt.
 #         Needs a prior `bash site_migrate.sh SITE verify` (its log and
 #         layout report are the input). Changes nothing.
 # verify  Runs the site_migrate.sh verify gate, then prints what is left and, per residual
 #         group, a DIAGNOSIS: the box change in words, the markup and the rules behind it.
-#         Writes /tmp/layout_review_SITE_verify.txt.
+#         Writes logs/layout_review/SITE_verify.txt.
 #
 #         LAYOUT_AUDIT_TOLERANCE=0 bash layout_review.sh SITE verify  shows the differences of up to
 #         2px that the audit ignores by default (layout_audit.py reads the variable).
@@ -22,15 +22,24 @@
 #
 # grep    Every scss declaration (original and current) whose selector path or property
 #         matches REGEX, and every tsx line that matches it. Writes
-#         /tmp/layout_review_SITE_grep.txt and prints it.
+#         logs/layout_review/SITE_grep.txt and prints it.
 #
 # diff    The original ref against the working tree for the given paths
-#         (git diff -U0), uncapped. Writes /tmp/layout_review_SITE_diff.txt and prints it.
+#         (git diff -U0), uncapped. Writes logs/layout_review/SITE_diff.txt and prints it.
 #
-# ORIGINAL_REF defaults to the `original ref:` line in /tmp/SITE_verify.log.
+# ORIGINAL_REF defaults to the `original ref:` line in logs/migrate/SITE_verify.log.
 
 # No -e: runs every check and reports each; see summary.
 set -uo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+  echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+  exit 1
+fi
+if [[ $EUID -eq 0 ]]; then
+  echo "ERROR: do not run this with sudo, it creates files a normal user needs to own." >&2
+  exit 1
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -65,10 +74,12 @@ fi
 
 ROOT="${SITES_ROOT:-$HOME/Documents/Scripts}"
 REPO="$ROOT/$SITE"
-AUDIT="/tmp/color_audit_$SITE"
-LOG="/tmp/${SITE}_verify.log"
+TOOLKIT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+AUDIT="$TOOLKIT_ROOT/logs/color_audit/$SITE"
+LOG="$TOOLKIT_ROOT/logs/migrate/${SITE}_verify.log"
 REPORT="$AUDIT/layout_report.txt"
-OUT="/tmp/layout_review_${SITE}_${MODE}.txt"
+OUT="$TOOLKIT_ROOT/logs/layout_review/${SITE}_${MODE}.txt"
+mkdir -p -- "$TOOLKIT_ROOT/logs/layout_review" || exit 1
 
 if [ ! -d "$REPO/.git" ]; then
   echo "no git repo at $REPO"
@@ -948,7 +959,7 @@ gather() {
 }
 
 verify() {
-  VOUT="/tmp/layout_review_${SITE}_verify.out"
+  VOUT="$TOOLKIT_ROOT/logs/layout_review/${SITE}_verify.out"
   bash "$SCRIPT_DIR/site_migrate.sh" "$SITE" verify > "$VOUT" 2>&1
   RC=$?
   sec "GATE"
@@ -975,7 +986,7 @@ verify() {
 
 accept() {
   [ -n "$PROFILE" ] || { echo "no docs/style_profile_*.md in $REPO"; return 2; }
-  VOUT="/tmp/layout_review_${SITE}_accept.out"
+  VOUT="$TOOLKIT_ROOT/logs/layout_review/${SITE}_accept.out"
   env -u LAYOUT_AUDIT_TOLERANCE -u LAYOUT_AUDIT_PROBE bash "$SCRIPT_DIR/site_migrate.sh" "$SITE" verify > "$VOUT" 2>&1
   sec "BEFORE (default tolerance)"
   grep -E '^(== result|[0-9]+ error|ERROR|[0-9]+ changed|changed [0-9]+)' "$VOUT" | head -20

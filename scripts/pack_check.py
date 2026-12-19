@@ -32,6 +32,9 @@ import re
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 10):
+    sys.exit(f"ERROR: Python 3.10+ required (current: {sys.version.split()[0]})")
+
 USE = re.compile(r"(?<![\w.$-])\$([A-Za-z_][\w-]*)")
 ASSIGN = re.compile(r"\$([A-Za-z_][\w-]*)\s*:")
 PARAMS = re.compile(r"@(?:mixin|function)\s+[\w-]+\s*\(([^)]*)\)")
