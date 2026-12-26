@@ -42,6 +42,7 @@
   border: tokens.$notice-border;
   border-radius: 50%;
   box-shadow: -2px -2px 4px 0 $inset-shadow inset;
+  box-sizing: border-box;
   color: tokens.$notice-color;
   display: flex;
   height: 300px;
@@ -52,5 +53,10 @@
 
   h1 {
     color: tokens.$notice-heading-color;
+  }
+
+  // The padding is inside the 300px below $small-screen, so the circle fits a 320px viewport.
+  @include breakpoint($small-screen) {
+    box-sizing: content-box;
   }
 }

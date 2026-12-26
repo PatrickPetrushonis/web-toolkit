@@ -66,7 +66,7 @@ export function Nav({ open, onOpenChange }: NavProps) {
   };
 
   return (
-    <div className="nav__container">
+    <nav className="nav__container" aria-label="Primary">
       <div className="nav__toggle">
         <input
           className="nav__toggle-switch"
@@ -84,6 +84,6 @@ export function Nav({ open, onOpenChange }: NavProps) {
           <li key={`${item.kind}:${item.href}`}>{renderItem(item)}</li>
         ))}
       </ul>
-    </div>
+    </nav>
   );
 }

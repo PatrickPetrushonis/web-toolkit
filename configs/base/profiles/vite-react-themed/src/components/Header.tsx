@@ -26,7 +26,7 @@ export function Header() {
   };
 
   return (
-    <div
+    <header
       className={slim ? 'header-container fixed header-container--slim' : 'header-container fixed'}
       id="site-header"
     >
@@ -47,6 +47,6 @@ export function Header() {
 
         {THEME_TOGGLE && <ThemeToggle />}
       </div>
-    </div>
+    </header>
   );
 }

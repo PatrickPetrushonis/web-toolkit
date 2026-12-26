@@ -16,7 +16,7 @@ export interface FooterSocial {
 }
 
 interface FooterProps {
-  ref: Ref<HTMLDivElement>;
+  ref: Ref<HTMLElement>;
 }
 
 // Icons of FOOTER_SOCIAL, drawn on a 24px grid in the text color. The brand icons are the Simple Icons
@@ -60,7 +60,7 @@ const SOCIAL_ICONS = {
 // (utils/footer.config.ts) are not empty.
 export function Footer({ ref }: FooterProps) {
   return (
-    <div className="footer-container" ref={ref}>
+    <footer className="footer-container" ref={ref}>
       <div className="footer-controls">
         {FOOTER_SOCIAL.length > 0 && (
           <ul className="social-icon__container">
@@ -93,6 +93,6 @@ export function Footer({ ref }: FooterProps) {
           {FOOTER_LINE_TWO}
         </span>
       </div>
-    </div>
+    </footer>
   );
 }

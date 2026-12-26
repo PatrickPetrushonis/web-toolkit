@@ -15,7 +15,7 @@ interface LayoutProps {
 }
 
 export function Layout({ pagename, children }: LayoutProps) {
-  const [footerRef, footerHeight] = useElementHeight<HTMLDivElement>(FOOTER_RESERVE);
+  const [footerRef, footerHeight] = useElementHeight<HTMLElement>(FOOTER_RESERVE);
   const { pathname, hash } = useLocation();
   const previousPath = useRef<string | null>(null);
 
@@ -46,10 +46,15 @@ export function Layout({ pagename, children }: LayoutProps) {
       {/* .main-container is position: relative, which the footer's
           position: absolute; bottom: 0 resolves against. */}
       <div className="main-container">
+        <a className="skip-link" href="#main">
+          Skip to main content
+        </a>
         <div id="section-top" className="main-content">
           <Header />
 
-          {children}
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
 
           <ScrollToTop />
 
