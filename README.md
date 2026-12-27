@@ -50,9 +50,13 @@ web-toolkit/
     ├── site_serve.sh
     ├── legacy_inventory.sh
     ├── layout_review.sh
+    ├── layout_review_helper.py
     ├── layout_audit.py
     ├── color_audit.sh
     ├── color_audit.py
+    ├── a11y_gather.sh
+    ├── a11y_static.py
+    ├── a11y_axe.py
     ├── shared_apply.sh
     ├── shared_audit.sh
     ├── shared_audit_files.py
@@ -125,6 +129,7 @@ afterward and each script refuses to start under `EUID 0`.
 | `site_images.py` | One or more projects, any profile | Converts each project's tracked PNG and JPEG images to WebP (a JPEG lossy at quality 78, a PNG lossless, the EXIF orientation applied, the longest edge capped at 2000 pixels) and rewrites every reference to them. It leaves an icon, a manifest entry, a share image, a file with no static reference, a file whose path a template or glob can build and an animated PNG alone, each with its reason in the report. A dry run unless `--apply`, which refuses a project with uncommitted changes and restores every file when a step fails; writes the report to `logs/site_images_<UTC timestamp>.txt` |
 | `lint.sh` | The toolkit's own scripts | Runs shellcheck at warning level over every `.sh` file under `scripts/` and a syntax check over every `.py` file; exits non-zero when one has a finding |
 | `site_migrate.sh`, `layout_review.sh`, `layout_review_helper.py`, `color_audit.sh` | A site moving onto a profile | Migration phases and audits of a site against its original build; see "Migration and audit scripts" below |
+| `a11y_gather.sh`, `a11y_static.py`, `a11y_axe.py` | The sites named in `a11y_gather.sh` | Read-only WCAG 2.2 Level A and AA audit of each site's source and, with `-r`, of its built pages; see "Accessibility audit" below |
 
 `site_init.sh`, `site_update.sh` and `site_convert.sh` require both `--master-config`
 (the profiles root) and `--profile` (which one), and default to a
@@ -211,6 +216,26 @@ The audits read the original ref from `original_ref()` in
 `site_migrate.sh` and the original theme from `original_theme()`; a new site
 is added to both.
 
+### Accessibility audit
+
+`a11y_gather.sh` gathers WCAG 2.2 Level A and AA evidence for the sites in its `SITES` list.
+It reads the sites and writes only its log, `logs/a11y_gather_<UTC timestamp>.txt`; the
+terminal gets the path and the line count.
+
+```bash
+./scripts/a11y_gather.sh -i
+./scripts/a11y_gather.sh -s SITE
+./scripts/a11y_gather.sh -r
+```
+
+| Script | Purpose |
+|---|---|
+| `a11y_gather.sh [-s SITE] [-r] [-i]` | Per site: the style profile's accessibility rules and exceptions, the style checker's result, the static scan and, with `-r`, the rendered audit. `-s` limits the run to one site. `-i` downloads axe-core into `A11Y_AXE_DIR` (default `~/.cache/web-toolkit/axe-core`) and exits |
+| `a11y_static.py SITE_DIR` | Scans the site's markup, scripts, styles and content for patterns that map to success criteria and prints one `FINDING`, `ABSENT`, `PRESENT` or `SUMMARY` line each. A `FINDING` is a candidate for review, not a verdict |
+| `a11y_axe.py -d DIST -a AXE_JS` | Renders a built `dist/` in headless Chromium at 1280px and 375px in both color schemes, then at 320px for reflow, and reports the axe-core results, keyboard order, focus visibility, reflow and control sizes. `a11y_gather.sh -r` runs it with the Python in `LAYOUT_PY` (default `~/.venvs/layout_audit/bin/python`); `A11Y_BROWSER` names a Chromium or Chrome binary to use in place of the one Playwright installed |
+
+Each site needs a `dist/` from `npm run build` before `-r`. A text and background pair listed in the table after the `**3.5.2**` paragraph of the site's style profile is reported as `EXCEPTION` and is not counted as a violation.
+
 ## Quick reference
 
 Every `site_init.sh`, `site_update.sh` and `site_convert.sh` invocation needs
@@ -237,6 +262,8 @@ is omitted below (dry run); add it to actually write anything.
 | Inventory a project against its profile | `./scripts/site.sh inspect PROJECT` |
 | Check that a change leaves the built CSS unchanged | `./scripts/site.sh csscheck record PROJECT`, then `./scripts/site.sh csscheck compare PROJECT` after the change |
 | Convert the images of a project to WebP (dry run, then write) | `./scripts/site.sh images PROJECT`, then `./scripts/site.sh images PROJECT --apply` |
+| Audit one site's accessibility, source only | `./scripts/a11y_gather.sh -s SITE` |
+| Same, adding the rendered audit (after `npm run build` in the site) | `./scripts/a11y_gather.sh -s SITE -r` |
 | Copy the master config to try a profile change | `./scripts/site.sh scratch /tmp/master`, then `./scripts/site.sh preflight --master-config /tmp/master` |
 | Re-sync a project and enforce one pack | `./scripts/site_update.sh --master-config ./configs/base --profile vite-react-themed --target ../my-existing-site --pack scroll` |
 | List shared-library candidates | `./scripts/shared_apply.sh --list` |
@@ -979,6 +1006,8 @@ The shared-library scripts write under `logs/shared/`, `logs/shared/shell/`,
 `logs/shared/inspect/` and `logs/shared/css/`.
 
 `site_images.py` writes each report to `logs/site_images_<UTC timestamp>.txt` and holds its run lock in `logs/site_images.lock`.
+
+`a11y_gather.sh` writes each run to `logs/a11y_gather_<UTC timestamp>.txt`.
 
 `logs/` is created automatically on first run and is gitignored as a
 single directory entry (see `.gitignore` below) rather than as a set
