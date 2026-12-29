@@ -51,15 +51,15 @@ source "${SCRIPTS_DIR}/config.sh"
 declare -A COMMAND_FLAGS=(
     [projects]=""
     [status]=""
-    [drift]="--master-config"
-    [preflight]="--master-config --skip-baseline"
-    [verify]="--install"
-    [update]="--master-config --apply --allow-dirty"
-    [serve]="--list"
-    [packs]="--master-config"
+    [drift]="--master-config -m"
+    [preflight]="--master-config -m --skip-baseline -b"
+    [verify]="--install -i"
+    [update]="--master-config -m --apply -a --allow-dirty -d"
+    [serve]="--list -l"
+    [packs]="--master-config -m"
     [inspect]=""
     [csscheck]=""
-    [images]="--apply --max-edge --quality"
+    [images]="--apply -a --max-edge -e --quality -q"
     [scratch]=""
 )
 
@@ -83,27 +83,27 @@ parse_args() {
     ARG_NAMES=()
     while (( $# > 0 )); do
         arg="$1"
-        if [[ "$arg" == --* ]]; then
+        if [[ "$arg" == -* ]]; then
             [[ " ${COMMAND_FLAGS[$command_name]} " == *" ${arg} "* ]] \
                 || die "'${command_name}' does not take ${arg} (see: site.sh help)"
             case "$arg" in
-                --master-config)
+                -m|--master-config)
                     (( $# >= 2 )) || die "--master-config needs a directory"
                     ARG_MASTER="$2"
                     shift ;;
-                --max-edge)
+                -e|--max-edge)
                     (( $# >= 2 )) || die "--max-edge needs a number"
                     ARG_MAX_EDGE="$2"
                     shift ;;
-                --quality)
+                -q|--quality)
                     (( $# >= 2 )) || die "--quality needs a number"
                     ARG_QUALITY="$2"
                     shift ;;
-                --skip-baseline) ARG_SKIP_BASELINE=1 ;;
-                --install)       ARG_INSTALL=1 ;;
-                --apply)         ARG_APPLY=1 ;;
-                --allow-dirty)   ARG_ALLOW_DIRTY=1 ;;
-                --list)          ARG_LIST=1 ;;
+                -b|--skip-baseline) ARG_SKIP_BASELINE=1 ;;
+                -i|--install)       ARG_INSTALL=1 ;;
+                -a|--apply)         ARG_APPLY=1 ;;
+                -d|--allow-dirty)   ARG_ALLOW_DIRTY=1 ;;
+                -l|--list)          ARG_LIST=1 ;;
             esac
         else
             ARG_NAMES+=("$arg")

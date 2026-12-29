@@ -4,6 +4,12 @@
 # it declares one. See README.md "Master/child relationship" for the
 # zero-drift-per-profile policy this enforces.
 set -euo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -12,17 +18,17 @@ usage() {
     cat <<'EOF'
 Usage: site_update.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
 
-  --master-config <dir>  Directory holding profiles (expects
+  -m, --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/). Exactly one - there
                           is a single source of truth, not a stack.
-  --profile <name>        Which profile to enforce. Exactly one -
+  -p, --profile <name>        Which profile to enforce. Exactly one -
                           profiles are never mixed.
-  --target <dir>         Existing project to check/update.
-  --pack <name>          A pack the profile defines in manifest.json
+  -t, --target <dir>         Existing project to check/update.
+  -P, --pack <name>          A pack the profile defines in manifest.json
                           ("packs"), enforced with the profile. Repeatable.
-  --apply                Write the parity-enforcing changes instead of
+  -a, --apply                Write the parity-enforcing changes instead of
                           only reporting what would change.
-  --allow-dirty          With --apply, proceed when the target has
+  -d, --allow-dirty          With --apply, proceed when the target has
                           uncommitted changes; a backup tarball is
                           written to logs/backups/ first.
 EOF
@@ -36,16 +42,16 @@ ALLOW_DIRTY=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --master-config)
+        -m|--master-config)
             reject_if_already_set MASTER_CONFIG "--master-config given more than once - exactly one master config, not a stack"
             MASTER_CONFIG="$2"; shift 2 ;;
-        --profile)
+        -p|--profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
-        --pack)    add_pack "$2"; shift 2 ;;
-        --target)  TARGET_DIR="$2"; shift 2 ;;
-        --apply)   DRY_RUN=0; shift ;;
-        --allow-dirty) ALLOW_DIRTY=1; shift ;;
+        -P|--pack)    add_pack "$2"; shift 2 ;;
+        -t|--target)  TARGET_DIR="$2"; shift 2 ;;
+        -a|--apply)   DRY_RUN=0; shift ;;
+        -d|--allow-dirty) ALLOW_DIRTY=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac

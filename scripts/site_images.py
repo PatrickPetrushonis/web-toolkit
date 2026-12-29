@@ -3,10 +3,10 @@
 
 usage: site_images.py --target DIR [--target DIR]... [--apply] [--max-edge N] [--quality N]
 
-  --target DIR    A project: a git repository. Repeatable.
-  --apply         Write the changes. Without it nothing is written and the log lists what would change.
-  --max-edge N    Longest edge in pixels; a larger image is scaled down. 0 keeps every size. Default 2000.
-  --quality N     WebP quality of a converted JPEG, 1 to 100. Default 78.
+  -t, --target DIR    A project: a git repository. Repeatable.
+  -a, --apply         Write the changes. Without it nothing is written and the log lists what would change.
+  -e, --max-edge N    Longest edge in pixels; a larger image is scaled down. 0 keeps every size. Default 2000.
+  -q, --quality N     WebP quality of a converted JPEG, 1 to 100. Default 78.
 
 A JPEG becomes lossy WebP and a PNG lossless WebP. The EXIF orientation is applied, and EXIF data is not
 written. Each converted image is encoded in memory first; a WebP that is not smaller than its source is
@@ -381,10 +381,10 @@ def run(args: argparse.Namespace) -> list[str]:
 def parse(argv: list[str]) -> argparse.Namespace:
     """Returns the validated arguments; a bad value exits with status 2."""
     parser = argparse.ArgumentParser(prog="site_images.py", description="WebP conversion of project images.")
-    parser.add_argument("--target", action="append", required=True, metavar="DIR")
-    parser.add_argument("--apply", action="store_true")
-    parser.add_argument("--max-edge", type=int, default=DEFAULT_MAX_EDGE, metavar="N")
-    parser.add_argument("--quality", type=int, default=DEFAULT_QUALITY, metavar="N")
+    parser.add_argument("-t", "--target", action="append", required=True, metavar="DIR")
+    parser.add_argument("-a", "--apply", action="store_true")
+    parser.add_argument("-e", "--max-edge", type=int, default=DEFAULT_MAX_EDGE, metavar="N")
+    parser.add_argument("-q", "--quality", type=int, default=DEFAULT_QUALITY, metavar="N")
     args = parser.parse_args(argv)
     if args.max_edge < 0 or not 1 <= args.quality <= 100:
         parser.error("--max-edge must be 0 or more and --quality 1 to 100")

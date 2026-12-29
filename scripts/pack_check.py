@@ -57,8 +57,8 @@ def uses(text: str) -> set[str]:
     return set(USE.findall(strip_comments(text)))
 
 
-# Returns the Sass variable names TEXT defines: assignments, parameters and loop variables.
 def defines(text: str) -> set[str]:
+    """Returns the Sass variable names TEXT defines: assignments, parameters and loop variables."""
     text = strip_comments(text)
     found = set(ASSIGN.findall(text))
     for rx in (PARAMS, EACH, USING):
@@ -68,9 +68,9 @@ def defines(text: str) -> set[str]:
     return found
 
 
-# Returns the Sass variable names the .scss partials in ROOT's utilities folder define (none when it
-# is absent).
 def utilities_defines(root: Path) -> set[str]:
+    """Returns the Sass variable names the .scss partials in ROOT's utilities folder define (none when it
+    is absent)."""
     found: set[str] = set()
     folder = root / UTILITIES
     if folder.is_dir():
@@ -89,9 +89,9 @@ def load_manifest(path: Path) -> dict:
         raise SystemExit(2)
 
 
-# `variables`: lists each variable the named packs' stylesheets use that neither the profile nor the
-# target defines; returns 0, or 1 when one is missing.
 def cmd_variables(args: argparse.Namespace) -> int:
+    """`variables`: lists each variable the named packs' stylesheets use that neither the profile nor the
+    target defines; returns 0, or 1 when one is missing."""
     profile = Path(args.profile_dir)
     target = Path(args.target)
     packs = load_manifest(profile / "manifest.json").get("packs", {})
@@ -123,9 +123,9 @@ def cmd_variables(args: argparse.Namespace) -> int:
     return 1 if missing else 0
 
 
-# `tokens`: in every profile, lists each `tokens.$name` a pack reads that its seeded stylesheets do
-# not define; returns 0, 1 when one is missing, or 2 without a profiles directory.
 def cmd_tokens(args: argparse.Namespace) -> int:
+    """`tokens`: in every profile, lists each `tokens.$name` a pack reads that its seeded stylesheets do
+    not define; returns 0, 1 when one is missing, or 2 without a profiles directory."""
     root = Path(args.master_config) / "profiles"
     if not root.is_dir():
         print(f"ERROR: no profiles directory in {args.master_config}", file=sys.stderr)
@@ -156,9 +156,9 @@ def cmd_tokens(args: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
-# `profiles`: reports whether each pack file that two or more profiles hold is identical in each of
-# them; returns 0, 1 on a difference or a missing file, or 2 without a profiles directory.
 def cmd_profiles(args: argparse.Namespace) -> int:
+    """`profiles`: reports whether each pack file that two or more profiles hold is identical in each of
+    them; returns 0, 1 on a difference or a missing file, or 2 without a profiles directory."""
     root = Path(args.master_config) / "profiles"
     if not root.is_dir():
         print(f"ERROR: no profiles directory in {args.master_config}", file=sys.stderr)
@@ -190,16 +190,16 @@ def cmd_profiles(args: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
-# Parses the command line and runs the chosen command; returns its exit status.
 def main() -> int:
+    """Parses the command line and runs the chosen command; returns its exit status."""
     parser = argparse.ArgumentParser(description="Read-only checks of the style packs a profile ships.")
     sub = parser.add_subparsers(dest="command", required=True)
     var = sub.add_parser("variables")
-    var.add_argument("--profile-dir", required=True)
-    var.add_argument("--target", required=True)
-    var.add_argument("--pack", action="append", default=[])
-    sub.add_parser("profiles").add_argument("--master-config", required=True)
-    sub.add_parser("tokens").add_argument("--master-config", required=True)
+    var.add_argument("-p", "--profile-dir", required=True)
+    var.add_argument("-t", "--target", required=True)
+    var.add_argument("-P", "--pack", action="append", default=[])
+    sub.add_parser("profiles").add_argument("-m", "--master-config", required=True)
+    sub.add_parser("tokens").add_argument("-m", "--master-config", required=True)
     args = parser.parse_args()
     return {"variables": cmd_variables, "profiles": cmd_profiles, "tokens": cmd_tokens}[args.command](args)
 

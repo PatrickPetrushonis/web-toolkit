@@ -4,6 +4,12 @@
 # relationship" for the zero-drift-per-profile policy this enforces,
 # and for how site_init.sh relates to site_update.sh and site_convert.sh.
 set -euo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -12,22 +18,22 @@ usage() {
     cat <<'EOF'
 Usage: site_init.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]... [--apply]
 
-  --master-config <dir>  Directory holding profiles (expects
+  -m, --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/). Exactly one - there
                           is a single source of truth, not a stack.
-  --profile <name>        Which profile to apply (e.g. vite-react,
+  -p, --profile <name>        Which profile to apply (e.g. vite-react,
                           astro-static). Exactly one - profiles are
                           never mixed.
-  --target <dir>         Where to scaffold the project. A directory that
+  -t, --target <dir>         Where to scaffold the project. A directory that
                           does not exist is created. An existing directory
                           must hold no package.json; scaffolded files
                           whose names already exist in it are kept as
                           they are and skipped. A directory that holds a
                           package.json is an existing project: use
                           site_update.sh.
-  --pack <name>          A pack the profile defines in manifest.json
+  -P, --pack <name>          A pack the profile defines in manifest.json
                           ("packs"), applied with the profile. Repeatable.
-  --apply                Actually write changes. Without this flag,
+  -a, --apply                Actually write changes. Without this flag,
                           site_init.sh reports what it would do and exits.
 EOF
 }
@@ -40,16 +46,16 @@ TARGET_EXISTS=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --master-config)
+        -m|--master-config)
             reject_if_already_set MASTER_CONFIG "--master-config given more than once - exactly one master config, not a stack"
             # shellcheck disable=SC2034  # read by resolve_profile_dir in lib/common.sh
             MASTER_CONFIG="$2"; shift 2 ;;
-        --profile)
+        -p|--profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
-        --pack)    add_pack "$2"; shift 2 ;;
-        --target)  TARGET_DIR="$2"; shift 2 ;;
-        --apply)   DRY_RUN=0; shift ;;
+        -P|--pack)    add_pack "$2"; shift 2 ;;
+        -t|--target)  TARGET_DIR="$2"; shift 2 ;;
+        -a|--apply)   DRY_RUN=0; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac

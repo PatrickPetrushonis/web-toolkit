@@ -1,5 +1,6 @@
-#!/usr/bin/env bash
-# Shared functions for the web-toolkit scripts. Sourced, not executed directly.
+# shellcheck shell=bash
+# Shared functions for the web-toolkit scripts. Sourced by the scripts in this
+# directory; not executable.
 #
 # Master/child policy (see README.md "Master/child relationship"): a
 # profile (master-configs/base/profiles/<name>/) is the single source

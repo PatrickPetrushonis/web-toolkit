@@ -5,6 +5,12 @@
 # `site_update.sh --apply` and is verified again. The real project only gets
 # the read-only `site_update.sh` dry run. See README.md "The scripts".
 set -euo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -14,14 +20,14 @@ usage() {
 Usage: site_preflight.sh --master-config <dir> --profile <name> --target <dir>
                     [--pack <name>]... [--skip-baseline] [--keep]
 
-  --master-config <dir>  Directory holding profiles (expects
+  -m, --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/).
-  --profile <name>        Profile to apply to the copy.
-  --target <dir>         Existing project to assess. Never modified.
-  --pack <name>          A pack the profile defines in manifest.json
+  -p, --profile <name>        Profile to apply to the copy.
+  -t, --target <dir>         Existing project to assess. Never modified.
+  -P, --pack <name>          A pack the profile defines in manifest.json
                           ("packs"), applied to the copy. Repeatable.
-  --skip-baseline        Skip verifying the unmodified copy.
-  --keep                 Keep the temporary copies and print their paths.
+  -b, --skip-baseline        Skip verifying the unmodified copy.
+  -k, --keep                 Keep the temporary copies and print their paths.
 
 Needs network access: each verified copy runs `npm install`. Reports, in
 order: the drift of the real project, the baseline result, the files the
@@ -37,16 +43,16 @@ KEEP=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --master-config)
+        -m|--master-config)
             reject_if_already_set MASTER_CONFIG "--master-config given more than once - exactly one master config, not a stack"
             MASTER_CONFIG="$2"; shift 2 ;;
-        --profile)
+        -p|--profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
-        --pack)          add_pack "$2"; shift 2 ;;
-        --target)        TARGET_DIR="$2"; shift 2 ;;
-        --skip-baseline) SKIP_BASELINE=1; shift ;;
-        --keep)          KEEP=1; shift ;;
+        -P|--pack)          add_pack "$2"; shift 2 ;;
+        -t|--target)        TARGET_DIR="$2"; shift 2 ;;
+        -b|--skip-baseline) SKIP_BASELINE=1; shift ;;
+        -k|--keep)          KEEP=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac

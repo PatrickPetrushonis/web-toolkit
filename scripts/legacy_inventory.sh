@@ -5,6 +5,12 @@
 # to the terminal and to logs/<target>.inventory.log. Ported from
 # vite_site_inventory.sh and vite_site_dump.sh.
 set -euo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -13,8 +19,8 @@ usage() {
     cat <<'USAGE'
 Usage: legacy_inventory.sh --target <dir> [--dump]
 
-  --target <dir>   Site directory to inventory.
-  --dump           After the inventory, dump the source files under a
+  -t, --target <dir>   Site directory to inventory.
+  -d, --dump           After the inventory, dump the source files under a
                    "#### path (N bytes)" header each:
                      gulpfile.js, readme.md, README.md, .gitignore, CNAME
                      dev/pages, dev/templates, dev/data   all files
@@ -37,8 +43,8 @@ CAP=30000
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --target)  TARGET_DIR="$2"; shift 2 ;;
-        --dump)    DUMP=1; shift ;;
+        -t|--target)  TARGET_DIR="$2"; shift 2 ;;
+        -d|--dump)    DUMP=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac
@@ -48,7 +54,7 @@ done
 SITE="$(cd "$TARGET_DIR" 2>/dev/null && pwd)" || { echo "ERROR: --target must be an existing directory: $TARGET_DIR" >&2; exit 1; }
 
 init_log_file "$(basename -- "$SITE").inventory.log"
-exec > >(tee -a "$LOG_FILE") 2>&1
+{
 
 read -r -d '' NODE_INV <<'NODE_EOF' || true
 const fs = require('fs');
@@ -212,3 +218,4 @@ if (( DUMP )); then dump_sources; fi
 
 echo
 echo "Log: $LOG_FILE"
+} 2>&1 | tee -a "$LOG_FILE"

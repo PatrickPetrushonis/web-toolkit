@@ -158,8 +158,8 @@ class Variant(NamedTuple):
 
 class Counters:
     """Counts with one meaning each; printed by main."""
-    # Starts every count at zero.
     def __init__(self) -> None:
+        """Starts every count at zero."""
         self.sites = 0
         self.files = 0
         self.skipped_binary = 0
@@ -252,8 +252,8 @@ def mask_ts(text: str) -> tuple[str, list[str]]:
     text and the replaced literals in order."""
     tokens: list[str] = []
 
-    # Records the match in `tokens` and returns its placeholder.
     def repl(match: re.Match) -> str:
+        """Records the match in `tokens` and returns its placeholder."""
         if match.group(1) is not None:
             tokens.append(match.group(1))
             return "§s"
@@ -489,8 +489,8 @@ def render_group(group: Group, results: list[Compared], matrix: list[list[int]])
     return lines
 
 
-# Returns the table rows for GROUPS whose file exists in one site only.
 def render_singles(groups: list[Group]) -> list[str]:
+    """Returns the table rows for GROUPS whose file exists in one site only."""
     rows = ["| kind | role | file | site | path | lines |", "|---|---|---|---|---|---|"]
     for g in groups:
         for m in g.variants[0].members:
@@ -498,8 +498,8 @@ def render_singles(groups: list[Group]) -> list[str]:
     return rows
 
 
-# Returns the table rows for GROUPS whose file is identical in every site that holds it.
 def render_identical(groups: list[Group]) -> list[str]:
+    """Returns the table rows for GROUPS whose file is identical in every site that holds it."""
     rows = ["| kind | role | file | sites | lines |", "|---|---|---|---|---|"]
     for g in groups:
         rows.append(f"| {g.kind} | {g.role} | `{g.name}` | {', '.join(g.variants[0].sites)} | {len(g.variants[0].text.splitlines())} |")
@@ -618,8 +618,8 @@ def canon(value: object) -> str:
     return json.dumps(value, sort_keys=True)
 
 
-# Returns the report lines for the `$color-map` of each site; a site without a literal map is named.
 def render_palette(palettes: dict[str, Palette | None]) -> list[str]:
+    """Returns the report lines for the `$color-map` of each site; a site without a literal map is named."""
     lines = ["## Palette (`$color-map`)", ""]
     have = {s: p for s, p in palettes.items() if p is not None}
     missing = sorted(s for s, p in palettes.items() if p is None)
@@ -701,8 +701,8 @@ def wanted_token(name: str) -> bool:
     return name in TOKEN_NAMES or any(p.match(name) for p in TOKEN_PATTERNS)
 
 
-# Returns the report lines that compare the wanted tokens and mixins across the sites in TREES.
 def render_tokens(trees: dict[str, dict[str, str]]) -> list[str]:
+    """Returns the report lines that compare the wanted tokens and mixins across the sites in TREES."""
     sites = sorted(trees)
     values: dict[str, dict[str, list[str]]] = {}
     mixins: dict[str, dict[str, list[str]]] = {name: {} for name in MIXINS_WANTED}
@@ -732,8 +732,8 @@ def render_tokens(trees: dict[str, dict[str, str]]) -> list[str]:
     return lines
 
 
-# Returns the report lines that show how each site in TREES loads its styles.
 def render_loading(trees: dict[str, dict[str, str]]) -> list[str]:
+    """Returns the report lines that show how each site in TREES loads its styles."""
     sites = sorted(trees)
     lines = ["## How each site loads its styles", ""]
     uses: dict[str, dict[str, bool]] = {}
@@ -774,8 +774,8 @@ def render_loading(trees: dict[str, dict[str, str]]) -> list[str]:
     return lines
 
 
-# Returns the report table of header, footer and layout features each site's components match.
 def render_layout(trees: dict[str, dict[str, str]]) -> list[str]:
+    """Returns the report table of header, footer and layout features each site's components match."""
     lines = ["## Layout, header and footer features", "",
              "`x` marks a file that matches the pattern. Files are the header, footer and layout components of each site.", "",
              "| site | file | " + " | ".join(name for name, _ in FEATURES) + " |",
@@ -794,8 +794,8 @@ def render_layout(trees: dict[str, dict[str, str]]) -> list[str]:
 
 # ---------------------------------------------------------------- main
 
-# Returns one tab-separated line per compared variant of GROUP.
 def tsv_rows(group: Group, results: list[Compared]) -> list[str]:
+    """Returns one tab-separated line per compared variant of GROUP."""
     rows = []
     for r in results:
         paths = ";".join(sorted({m.path for m in r.variant.members}))
@@ -806,12 +806,12 @@ def tsv_rows(group: Group, results: list[Compared]) -> list[str]:
     return rows
 
 
-# Reads the scratch and sites directories and writes the report into --out; returns 0.
 def main() -> int:
+    """Reads the scratch and sites directories and writes the report into --out; returns 0."""
     parser = argparse.ArgumentParser(description="Report for shell_audit.sh")
-    parser.add_argument("--scratch", required=True, type=Path)
-    parser.add_argument("--sites", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("-s", "--scratch", required=True, type=Path)
+    parser.add_argument("-i", "--sites", required=True, type=Path)
+    parser.add_argument("-o", "--out", required=True, type=Path)
     args = parser.parse_args()
 
     counters = Counters()

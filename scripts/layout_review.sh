@@ -88,7 +88,7 @@ fi
 
 REF="$REF_ARG"
 if [ -z "$REF" ] && [ -f "$LOG" ]; then
-  REF="$(grep -m1 '^original ref:' "$LOG" | sed 's/^original ref: *//')"
+  REF="$(grep -m1 '^original ref:' "$LOG" | sed 's/^original ref: *//' || true)"
 fi
 if [ -z "$REF" ]; then
   echo "original ref not found in $LOG; pass it as the third argument"
@@ -110,7 +110,7 @@ sec() { printf '\n===== %s =====\n' "$1"; }
 g() { git -C "$REPO" "$@"; }
 
 WIDTHS=""
-[ -f "$LOG" ] && WIDTHS="$(grep -m1 '^widths:' "$LOG" | sed 's/^widths: *//')"
+[ -f "$LOG" ] && WIDTHS="$(grep -m1 '^widths:' "$LOG" | sed 's/^widths: *//' || true)"
 
 PROFILE="$(ls "$REPO"/docs/style_profile_*.md 2>/dev/null | head -1)"
 
@@ -167,7 +167,7 @@ gather() {
     echo "-- layout sections in this profile"
     awk '/^## 0\.18 Layout audit/{p=1; print; next} /^## /{p=0} p' "$PROFILE"
   fi
-  REFPROFILE="$(grep -l '^## 0.18 Layout audit exceptions' "$ROOT"/*/docs/style_profile_*.md 2>/dev/null | grep -v "/$SITE/" | head -1)"
+  REFPROFILE="$(grep -l '^## 0.18 Layout audit exceptions' "$ROOT"/*/docs/style_profile_*.md 2>/dev/null | grep -v "/$SITE/" | head -1 || true)"
   if [ -n "$REFPROFILE" ]; then
     echo "-- format reference: $REFPROFILE"
     awk '/^## 0\.18 Layout audit/{p=1; print; next} /^## /{p=0} p' "$REFPROFILE"

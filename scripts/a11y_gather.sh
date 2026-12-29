@@ -86,7 +86,7 @@ install_axe() {
         return 1
     fi
     mv -f -- "$tmp/package/axe.min.js" "$AXE_JS" || return 1
-    version="$(grep -m1 '"version"' "$tmp/package/package.json" | grep -oE '[0-9][0-9.]*')"
+    version="$(grep -m1 '"version"' "$tmp/package/package.json" | grep -oE '[0-9][0-9.]*' || true)"
     printf '%s\n' "$version" > "$AXE_DIR/version.txt"
     echo "installed: $AXE_JS (axe-core $version)"
 }

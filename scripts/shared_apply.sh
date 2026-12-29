@@ -95,12 +95,12 @@
 #   CANDIDATE    a name printed by --list.
 #   (no flag)    dry run: prints the planned edits, runs the candidate's gate on
 #                every site in scope, writes only the log.
-#   --apply      writes the edits when the gate passes for every site and every
+#   -a, --apply      writes the edits when the gate passes for every site and every
 #                target file is committed and unmodified.
-#   --sass PATH  the sass executable for every site, for a candidate that
+#   -s, --sass PATH  the sass executable for every site, for a candidate that
 #                compiles stylesheets; the default is each site's
 #                node_modules/.bin/sass.
-#   --list       prints the candidates and exits.
+#   -l, --list       prints the candidates and exits.
 # Exit status: 0 when the run succeeds or the change is already in place;
 # 1 on a refusal or error.
 set -euo pipefail
@@ -1952,9 +1952,9 @@ run() {
 
 while (( $# > 0 )); do
     case "$1" in
-        --apply) DRY_RUN=0; shift ;;
-        --list) LIST_ONLY=1; shift ;;
-        --sass)
+        -a|--apply) DRY_RUN=0; shift ;;
+        -l|--list) LIST_ONLY=1; shift ;;
+        -s|--sass)
             (( $# >= 2 )) || die "--sass needs a path"
             SASS_BIN="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;

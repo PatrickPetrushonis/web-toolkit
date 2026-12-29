@@ -6,7 +6,7 @@
 # or no upstream branch to compare with. With PROJECT names, only those
 # projects are considered. Ctrl-C stops every server it started.
 #
-#   --list   print which projects qualify and why, start nothing
+#   -l, --list   print which projects qualify and why, start nothing
 #
 # Each server's output goes to web-toolkit/logs/dev/PROJECT.dev.log. The
 # script prints the first http URL each log shows. A busy port is not forced:
@@ -65,7 +65,7 @@ NAMES=()
 for arg in "$@"; do
     case "$arg" in
         -h|--help) usage; exit 0 ;;
-        --list) LIST_ONLY=1 ;;
+        -l|--list) LIST_ONLY=1 ;;
         --*) usage; die "unknown flag $arg" ;;
         *) NAMES+=("$arg") ;;
     esac

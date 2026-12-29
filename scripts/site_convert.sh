@@ -6,6 +6,12 @@
 # from are captured in one run. Does NOT attempt to auto-convert template
 # content - see README.md for why.
 set -euo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -14,18 +20,18 @@ usage() {
     cat <<'EOF'
 Usage: site_convert.sh --source <dir> --target <dir> --master-config <dir> --profile <name> [--pack <name>]... [--apply]
 
-  --source <dir>         Root of the legacy gulp+nunjucks project.
-  --target <dir>         Where to scaffold the new project (must not
+  -s, --source <dir>         Root of the legacy gulp+nunjucks project.
+  -t, --target <dir>         Where to scaffold the new project (must not
                           already exist - passed through to site_init.sh).
-  --master-config <dir>  Directory holding profiles (expects
+  -m, --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/), passed through to
                           site_init.sh. Exactly one - there is a single
                           source of truth, not a stack.
-  --profile <name>        Which profile site_init.sh should apply to the
+  -p, --profile <name>        Which profile site_init.sh should apply to the
                           scaffolded target. Exactly one.
-  --pack <name>          A pack the profile defines in manifest.json
+  -P, --pack <name>          A pack the profile defines in manifest.json
                           ("packs"), passed through to site_init.sh. Repeatable.
-  --apply                Actually write the inventory file, dump the
+  -a, --apply                Actually write the inventory file, dump the
                           source files (legacy_inventory.sh --dump) and scaffold
                           the target project. Without it, site_convert.sh
                           only reports what it would inventory.
@@ -40,16 +46,16 @@ DRY_RUN=1
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --source) SOURCE_DIR="$2"; shift 2 ;;
-        --target) TARGET_DIR="$2"; shift 2 ;;
-        --master-config)
+        -s|--source) SOURCE_DIR="$2"; shift 2 ;;
+        -t|--target) TARGET_DIR="$2"; shift 2 ;;
+        -m|--master-config)
             reject_if_already_set MASTER_CONFIG "--master-config given more than once - exactly one master config, not a stack"
             MASTER_CONFIG="$2"; shift 2 ;;
-        --profile)
+        -p|--profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
-        --pack)    add_pack "$2"; shift 2 ;;
-        --apply)   DRY_RUN=0; shift ;;
+        -P|--pack)    add_pack "$2"; shift 2 ;;
+        -a|--apply)   DRY_RUN=0; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac
@@ -124,7 +130,7 @@ if [[ ${#MACRO_DEFS[@]} -gt 0 ]]; then
     done
     for name in "${!macro_names[@]}"; do
         usage_count="$(grep -rlP "\{%\s*(from\s+\S+\s+)?import\s+.*\b${name}\b|${name}\(" \
-            --include='*.njk' --include='*.nunjucks' "$SOURCE_DIR" | wc -l)"
+            --include='*.njk' --include='*.nunjucks' "$SOURCE_DIR" | wc -l || true)"
         SHARED_MACROS="$(echo "$SHARED_MACROS" | jq --arg name "$name" --argjson count "$usage_count" \
             '. + [{macro: $name, used_in_files: $count}]')"
     done

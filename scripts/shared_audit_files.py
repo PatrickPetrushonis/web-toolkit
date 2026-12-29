@@ -190,8 +190,8 @@ def members_text(group: Group) -> str:
     return "|".join(f"{project}:{path}" for project, path in group.members)
 
 
-# Writes the tab-separated group tables for EXACT and NORMALIZED into OUT_DIR.
 def write_files(out_dir: Path, exact: list[Group], normalized: list[Group]) -> None:
+    """Writes the tab-separated group tables for EXACT and NORMALIZED into OUT_DIR."""
     lines = [
         "\t".join(
             (g.gid, g.status, g.layer, str(len(g.sites)), str(g.covered), str(len(g.profiles)), str(g.size),
@@ -217,7 +217,6 @@ def where(group: Group) -> str:
     return "; ".join(f"`{project}:{path}`" for project, path in group.members)
 
 
-# Returns the lines of the markdown report for the given groups, tools and counts.
 def render_report(
     exact: list[Group],
     normalized: list[Group],
@@ -226,6 +225,7 @@ def render_report(
     profile_count: int,
     diverge: list[list[str]] | None = None,
 ) -> str:
+    """Returns the lines of the markdown report for the given groups, tools and counts."""
     candidates = [g for g in exact if g.status == "candidate"]
     duplicates = [g for g in exact if len(g.profiles) >= 2]
     shared = [g for g in exact if g.status == "shared"]
@@ -468,8 +468,8 @@ def render_line_sets(sets: list[LineSet]) -> str:
     return "\n".join(out)
 
 
-# Writes config_lines.tsv and config_lines.md for SETS into OUT_DIR.
 def write_line_sets(out_dir: Path, sets: list[LineSet]) -> None:
+    """Writes config_lines.tsv and config_lines.md for SETS into OUT_DIR."""
     lines = [f"{e.path}\t{line}\t{len(projects)}\t{len(e.holders)}\t{','.join(projects)}"
              for e in sets for line, projects in e.lines]
     (out_dir / "config_lines.tsv").write_text("".join(f"{x}\n" for x in lines), encoding="utf-8")
@@ -480,8 +480,8 @@ def make_loader(root: Path, toolkit: Path) -> Loader:
     """Return a loader that reads a committed blob as UTF-8 text, or None."""
     cache: dict[tuple[str, str], str | None] = {}
 
-    # Returns the text of PATH in PROJECT as committed at HEAD, cached by (project, path).
     def load(project: str, path: str) -> str | None:
+        """Returns the text of PATH in PROJECT as committed at HEAD, cached by (project, path)."""
         key = (project, path)
         if key not in cache:
             if is_profile(project):
@@ -522,9 +522,9 @@ def render_diverge(rows: list[list[str]] | None) -> list[str]:
     return out
 
 
-# Writes the report table of EXACT and NORMALIZED groups into OUT_DIR, leaving out shared groups
-# held by fewer than two profiles.
 def write_report_tsv(out_dir: Path, exact: list[Group], normalized: list[Group]) -> None:
+    """Writes the report table of EXACT and NORMALIZED groups into OUT_DIR, leaving out shared groups
+    held by fewer than two profiles."""
     lines = ["\t".join(("id", "class", "status", "layer", "projects", "retired_bytes", "members"))]
     for g in exact:
         if g.status == "shared" and len(g.profiles) < 2:
@@ -537,9 +537,9 @@ def write_report_tsv(out_dir: Path, exact: list[Group], normalized: list[Group])
     (out_dir / "shared_candidates.tsv").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
-# Reads the inventory files in args.dir; returns the exact groups, the normalized groups and the
-# tools rows.
 def load(args: argparse.Namespace) -> tuple[list[Group], list[Group], list[list[str]]]:
+    """Reads the inventory files in args.dir; returns the exact groups, the normalized groups and the
+    tools rows."""
     in_dir = Path(args.dir)
     rows = read_inventory(in_dir / "inventory.tsv")
     tools = read_tsv(in_dir / "tools.tsv", 7)
@@ -550,14 +550,14 @@ def load(args: argparse.Namespace) -> tuple[list[Group], list[Group], list[list[
     return exact, normalized, tools
 
 
-# Runs the command named on the command line (files, diverge, config or report) and returns its exit
-# status.
 def main() -> int:
+    """Runs the command named on the command line (files, diverge, config or report) and returns its exit
+    status."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("files", "diverge", "config", "report"))
-    parser.add_argument("--dir", required=True, help="directory holding the inventory TSV files and the outputs")
-    parser.add_argument("--root", help="directory that holds the projects (diverge, config)")
-    parser.add_argument("--toolkit", help="web-toolkit directory (diverge, config)")
+    parser.add_argument("-d", "--dir", required=True, help="directory holding the inventory TSV files and the outputs")
+    parser.add_argument("-r", "--root", help="directory that holds the projects (diverge, config)")
+    parser.add_argument("-t", "--toolkit", help="web-toolkit directory (diverge, config)")
     args = parser.parse_args()
     out_dir = Path(args.dir)
     exact, normalized, tools = load(args)

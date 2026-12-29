@@ -5,6 +5,12 @@
 # project and of the copy are compiled with the project's own Sass and compared by css_guard.py.
 # The project itself is only read. site_update.sh --apply runs this first. See README.md "The scripts".
 set -euo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -14,12 +20,12 @@ usage() {
 Usage: css_guard.sh --master-config <dir> --profile <name> --target <dir> [--pack <name>]...
                     [--max-shown <n>]
 
-  --master-config <dir>  Directory holding profiles (expects
+  -m, --master-config <dir>  Directory holding profiles (expects
                           <dir>/profiles/<name>/).
-  --profile <name>        Profile the update applies.
-  --target <dir>         Existing project to assess. Never modified.
-  --pack <name>          A pack the update enforces. Repeatable.
-  --max-shown <n>        Refused differences to print; 0 prints every one. Default: CSS_GUARD_MAX_SHOWN in
+  -p, --profile <name>        Profile the update applies.
+  -t, --target <dir>         Existing project to assess. Never modified.
+  -P, --pack <name>          A pack the update enforces. Repeatable.
+  -x, --max-shown <n>        Refused differences to print; 0 prints every one. Default: CSS_GUARD_MAX_SHOWN in
                           config.sh (WEB_CSS_GUARD_MAX_SHOWN overrides it for one run).
 
 Needs the target's node_modules/.bin/sass (SASS_BIN names another) and
@@ -38,15 +44,15 @@ MAX_SHOWN=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --master-config)
+        -m|--master-config)
             reject_if_already_set MASTER_CONFIG "--master-config given more than once - exactly one master config, not a stack"
             MASTER_CONFIG="$2"; shift 2 ;;
-        --profile)
+        -p|--profile)
             reject_if_already_set PROFILE "--profile given more than once - profiles are never mixed"
             PROFILE="$2"; shift 2 ;;
-        --pack)    add_pack "$2"; shift 2 ;;
-        --target)  TARGET_DIR="$2"; shift 2 ;;
-        --max-shown) MAX_SHOWN="$2"; shift 2 ;;
+        -P|--pack)    add_pack "$2"; shift 2 ;;
+        -t|--target)  TARGET_DIR="$2"; shift 2 ;;
+        -x|--max-shown) MAX_SHOWN="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac

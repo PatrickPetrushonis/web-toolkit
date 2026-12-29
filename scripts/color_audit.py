@@ -49,9 +49,9 @@ WORD = re.compile(r'\b(?:white|black|transparent)\b')
 RUNTIME = re.compile(r'^(tingle|owl|is-|active|selected|visible)')
 
 
-# Returns the text of every markup and script file under ROOT, skipping node_modules, dist, .git and
-# styles.
 def markup_text(root):
+    """Returns the text of every markup and script file under ROOT, skipping node_modules, dist, .git and
+    styles."""
     import os
     chunks = []
     for base, dirs, files in os.walk(root):
@@ -147,8 +147,8 @@ def theme_vars(rules, default):
     return values
 
 
-# Returns a color (hex, named or a color function) in the canonical form fmt() writes.
 def normalize_color(text):
+    """Returns a color (hex, named or a color function) in the canonical form fmt() writes."""
     text = text.strip().lower()
     if text in NAMED:
         return NAMED[text]
@@ -178,9 +178,9 @@ def fmt(r, g, b, a):
     return s if a >= 0.995 else '%s@%.2f' % (s, a)
 
 
-# Returns the sorted, distinct canonical colors in a declaration VALUE, after resolving var(--name)
-# from VARIABLES (up to five levels deep).
 def colors_in(value, variables):
+    """Returns the sorted, distinct canonical colors in a declaration VALUE, after resolving var(--name)
+    from VARIABLES (up to five levels deep)."""
     for _ in range(5):
         value = re.sub(r'var\((--[\w-]+)(?:\s*,[^)]*)?\)',
                        lambda m: variables.get(m.group(1), m.group(0)), value)
@@ -188,9 +188,9 @@ def colors_in(value, variables):
     return sorted(set(found))
 
 
-# Reads the stylesheet at PATH and returns the colors each selector sets, by property, with the
-# custom properties of the DEFAULT theme resolved (no theme when DEFAULT is None).
 def collect(path, default):
+    """Reads the stylesheet at PATH and returns the colors each selector sets, by property, with the
+    custom properties of the DEFAULT theme resolved (no theme when DEFAULT is None)."""
     rules = parse(open(path, encoding='utf-8').read())
     variables = theme_vars(rules, default) if default else {}
     table = {}
@@ -269,9 +269,9 @@ def excused(excuses, sel, prop):
     return excuses.get('%s { %s }' % (sel, prop)) or excuses.get('%s { * }' % sel)
 
 
-# Compares the colors of two stylesheets (ORIGINAL_CSS NEW_CSS [THEME] [PROFILE] [ORIGINAL_SRC]);
-# exits 1 when anything differs.
 def main():
+    """Compares the colors of two stylesheets (ORIGINAL_CSS NEW_CSS [THEME] [PROFILE] [ORIGINAL_SRC]);
+    exits 1 when anything differs."""
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     default = sys.argv[3] if len(sys.argv) > 3 else 'dark'

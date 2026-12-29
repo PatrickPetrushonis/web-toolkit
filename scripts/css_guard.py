@@ -44,8 +44,8 @@ def parse_css(text):
     rules = {}
     pos, n = 0, len(text)
 
-    # Adds one statement to the rules under the context CTX when it is a property declaration.
     def record(ctx, stmt):
+        """Adds one statement to the rules under the context CTX when it is a property declaration."""
         stmt = squash(stmt)
         if not stmt:
             return
@@ -58,8 +58,8 @@ def parse_css(text):
         else:
             rules.setdefault(key, {}).setdefault('@statement', []).append(stmt)
 
-    # Reads one `{ }` block from the current position, treating quoted text as opaque.
     def block(ctx):
+        """Reads one `{ }` block from the current position, treating quoted text as opaque."""
         nonlocal pos
         buf, depth, quote = '', 0, ''
         while pos < n:
@@ -155,8 +155,8 @@ def listed(exceptions, key, prop):
     return any(s in ('*', selector_of(key)) and p in ('*', prop) for s, p, _ in exceptions)
 
 
-# Returns one report line: the context chain, the property, the old values and the new values.
 def show(key, prop, old, new):
+    """Returns one report line: the context chain, the property, the old values and the new values."""
     where = ' > '.join(key)
     was = '; '.join(old) if old else 'absent'
     now = '; '.join(new) if new else 'absent'
@@ -177,8 +177,8 @@ def judge(before_text, after_text, exceptions):
     return refused, allowed, excepted
 
 
-# max_shown is the number of refused differences printed; 0 prints every one.
 def run(before_path, after_path, site, doc, max_shown=0):
+    """max_shown is the number of refused differences printed; 0 prints every one."""
     try:
         exceptions = load_exceptions(doc)
     except ValueError as exc:
@@ -204,8 +204,8 @@ def run(before_path, after_path, site, doc, max_shown=0):
     return 0
 
 
-# Runs the built-in fixtures against the guard and prints how many passed.
 def self_test():
+    """Runs the built-in fixtures against the guard and prints how many passed."""
     import os
     import tempfile
     base = ('.a {\n  color: red;\n  margin: 4px;\n}\n@media (min-width: 10px) {\n  .a {\n    width: 1px;\n  }\n}\n'
@@ -273,16 +273,16 @@ def self_test():
     return fails
 
 
-# Parses the command line and runs the guard or, with --self-test, the fixtures; the exit status is
-# 0, 1 or 2 as in the module docstring.
 def main():
+    """Parses the command line and runs the guard or, with --self-test, the fixtures; the exit status is
+    0, 1 or 2 as in the module docstring."""
     ap = argparse.ArgumentParser(description='Compiled CSS guard for pack adoption.')
-    ap.add_argument('--before')
-    ap.add_argument('--after')
-    ap.add_argument('--site', default='site')
-    ap.add_argument('--doc')
-    ap.add_argument('--max-shown', type=int, default=0)
-    ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('-b', '--before')
+    ap.add_argument('-a', '--after')
+    ap.add_argument('-s', '--site', default='site')
+    ap.add_argument('-d', '--doc')
+    ap.add_argument('-x', '--max-shown', type=int, default=0)
+    ap.add_argument('-T', '--self-test', action='store_true')
     args = ap.parse_args()
     if args.self_test:
         sys.exit(1 if self_test() else 0)

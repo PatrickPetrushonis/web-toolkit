@@ -31,12 +31,12 @@ BASE_TAGS = {'html', 'body', 'input', 'select', 'textarea', 'button'}
 
 # Returns the standard output of the command ARGS.
 def run(*args):
-    p = subprocess.run(args, capture_output=True, text=True, errors='replace')
+    p = subprocess.run(args, capture_output=True, text=True, errors='replace', check=False)
     return p.stdout
 
 
-# Returns the (kind, route, width, item, property, change) rows of the layout report at PATH.
 def read_report(path):
+    """Returns the (kind, route, width, item, property, change) rows of the layout report at PATH."""
     rows = []
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
@@ -50,9 +50,9 @@ def read_report(path):
     return rows
 
 
-# Returns (scope, tag, text) for an item written `SCOPE TAG "TEXT"`, else ('', ITEM, ''); a trailing
-# ` #N` is dropped.
 def split_item(item):
+    """Returns (scope, tag, text) for an item written `SCOPE TAG "TEXT"`, else ('', ITEM, ''); a trailing
+    ` #N` is dropped."""
     item = re.sub(r' #\d+$', '', item)
     m = re.match(r'^(\S+) (\S+) "(.*)"$', item)
     if m:
@@ -60,16 +60,16 @@ def split_item(item):
     return '', item, ''
 
 
-# Returns the widths WS as a comma list, or as `first..last (N widths)` above six.
 def fmt_widths(ws):
+    """Returns the widths WS as a comma list, or as `first..last (N widths)` above six."""
     ws = sorted(ws)
     if len(ws) > 6:
         return '%d..%d (%d widths)' % (ws[0], ws[-1], len(ws))
     return ','.join(map(str, ws))
 
 
-# Prints a digest of the layout report at PATH, its length bounded by CAP.
 def digest(path, cap):
+    """Prints a digest of the layout report at PATH, its length bounded by CAP."""
     rows = read_report(path)
     if not rows:
         print('no layout report rows at ' + path)
@@ -107,8 +107,8 @@ def digest(path, cap):
             break
 
 
-# Returns the stylesheet text S without its comments.
 def strip_comments(s):
+    """Returns the stylesheet text S without its comments."""
     out = []
     i = 0
     n = len(s)
@@ -145,8 +145,8 @@ def strip_comments(s):
     return ''.join(out)
 
 
-# Returns the declarations of the stylesheet TEXT as (line, selector stack, property, value) tuples.
 def parse(text):
+    """Returns the declarations of the stylesheet TEXT as (line, selector stack, property, value) tuples."""
     text = strip_comments(text)
     stack = []
     buf = []
@@ -157,8 +157,8 @@ def parse(text):
     i = 0
     n = len(text)
 
-    # Adds the statement collected in `buf` to `decls` when it is a declaration.
     def add_decl():
+        """Adds the statement collected in `buf` to `decls` when it is a declaration."""
         b = ''.join(buf).strip()
         buf.clear()
         if not b or b.startswith('@'):
@@ -220,8 +220,8 @@ def parse(text):
     return decls
 
 
-# Returns {path: text} of the .scss files under src/styles at REF in REPO.
 def load_orig(repo, ref):
+    """Returns {path: text} of the .scss files under src/styles at REF in REPO."""
     out = {}
     for f in run('git', '-C', repo, 'ls-tree', '-r', '--name-only', ref, '--', 'src/styles').split('\n'):
         if f.endswith('.scss'):
@@ -229,8 +229,8 @@ def load_orig(repo, ref):
     return out
 
 
-# Returns {path: text} of the .scss files under src/styles in the working tree of REPO.
 def load_cur(repo):
+    """Returns {path: text} of the .scss files under src/styles in the working tree of REPO."""
     out = {}
     base = os.path.join(repo, 'src', 'styles')
     for d, _, fs in os.walk(base):
@@ -242,9 +242,9 @@ def load_cur(repo):
     return out
 
 
-# Returns every declaration of FILES ({path: text}) and the top-level `$variables` with their
-# values.
 def parse_all(files):
+    """Returns every declaration of FILES ({path: text}) and the top-level `$variables` with their
+    values."""
     decls = []
     for f, t in sorted(files.items()):
         for line, stack, prop, val in parse(t):
@@ -256,9 +256,9 @@ def parse_all(files):
     return decls, vars_
 
 
-# Returns EXPR as pixels, following `$variables` in VARS_ up to five levels; None when it is not a
-# pixel value.
 def px(expr, vars_, depth=0):
+    """Returns EXPR as pixels, following `$variables` in VARS_ up to five levels; None when it is not a
+    pixel value."""
     expr = expr.strip()
     m = re.fullmatch(r'(\d+(?:\.\d+)?)px', expr)
     if m:
@@ -268,8 +268,8 @@ def px(expr, vars_, depth=0):
     return None
 
 
-# Returns (min or max, pixels, written value) for a breakpoint include or an @media width query EL.
 def bp_of(el, vars_):
+    """Returns (min or max, pixels, written value) for a breakpoint include or an @media width query EL."""
     m = re.match(r'@include\s+breakpoint\((.*)\)\s*$', el)
     if m:
         arg = m.group(1).split(',')[0].strip()
@@ -306,8 +306,8 @@ def match_tag(sel, tags):
     return False
 
 
-# Returns STACK as one label: breakpoints with their pixel width, other at-rules in brackets.
 def label(stack, vars_):
+    """Returns STACK as one label: breakpoints with their pixel width, other at-rules in brackets."""
     out = []
     for el in stack:
         b = bp_of(el, vars_)
@@ -321,9 +321,9 @@ def label(stack, vars_):
     return ' '.join(out)
 
 
-# Prints the breakpoints, tokens and rules of the original (REF) and current stylesheets that bear
-# on REPORT, for the audit widths WIDTHS_S.
 def rules(repo, ref, report, widths_s):
+    """Prints the breakpoints, tokens and rules of the original (REF) and current stylesheets that bear
+    on REPORT, for the audit widths WIDTHS_S."""
     rows = read_report(report)
     tags = set(BASE_TAGS)
     for r in rows:
@@ -388,9 +388,9 @@ def rules(repo, ref, report, widths_s):
                 break
 
 
-# Prints where the text of each MISSING or ADDED element of REPORT appears in the original (REF) and
-# the current sources.
 def texts(repo, ref, report):
+    """Prints where the text of each MISSING or ADDED element of REPORT appears in the original (REF) and
+    the current sources."""
     rows = read_report(report)
     seen = OrderedDict()
     for kind, route, w, item, prop, chg in rows:
@@ -512,8 +512,8 @@ def classify(d):
     return '; '.join(parts) or 'no x/y/w/h numbers'
 
 
-# Returns a search key of at most 24 characters from the start of TEXT.
 def text_key(text):
+    """Returns a search key of at most 24 characters from the start of TEXT."""
     m = re.split(r"['\"&<>{}]", text)[0].strip()
     if len(m) < 8:
         m = text.strip()[:14]
@@ -522,8 +522,8 @@ def text_key(text):
     return m
 
 
-# Returns the class names that the className attributes in the markup LINE give.
 def classes_of(line):
+    """Returns the class names that the className attributes in the markup LINE give."""
     out = []
     for m in re.finditer(r'className=(?:"([^"]*)"|\{`([^`]*)`\}|\{([^}]*)\})', line):
         if m.group(3) is not None:
@@ -533,9 +533,9 @@ def classes_of(line):
     return [c for c in out if re.fullmatch(r'[A-Za-z_][\w-]*', c)]
 
 
-# Returns the opening tags that enclose line IDX of LINES, found by walking up by indentation (at
-# most eight).
 def chain(lines, idx):
+    """Returns the opening tags that enclose line IDX of LINES, found by walking up by indentation (at
+    most eight)."""
     recs = []
     cur = len(lines[idx]) - len(lines[idx].lstrip())
     i = idx
@@ -557,8 +557,8 @@ def chain(lines, idx):
 INLINE = ('strong', 'b', 'em', 'i', 'a', 'span', 'br', 'small', 'code', 'mark', 'sup', 'sub', 'u', 'abbr')
 
 
-# Collects the lines of the TAG element around line IDX of LINES, up to 12 lines each way.
 def element_block(lines, idx, tag):
+    """Collects the lines of the TAG element around line IDX of LINES, up to 12 lines each way."""
     start = idx
     while start > 0 and idx - start < 12 and not re.search(r'<%s\b' % re.escape(tag), lines[start]):
         start -= 1
@@ -612,9 +612,9 @@ def class_rx(c):
     return re.compile(r'\.' + pat + r'(?![\w-])')
 
 
-# Prints, for at most CAP_GROUPS groups of CHANGED rows in REPORT other than scrollHeight, the
-# change in words, the markup and the rules behind it.
 def diagnose(repo, ref, report, cap_groups=8):
+    """Prints, for at most CAP_GROUPS groups of CHANGED rows in REPORT other than scrollHeight, the
+    change in words, the markup and the rules behind it."""
     rows = [r for r in read_report(report) if r[0] == 'CHANGED' and r[4] != 'scrollHeight']
     if not rows:
         print('no CHANGED rows other than scrollHeight')

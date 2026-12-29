@@ -4,6 +4,12 @@
 # hand, it writes dist/ and node_modules/.tmp inside the target. Exits 1
 # if any step fails. See README.md "The scripts".
 set -euo pipefail
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -12,11 +18,11 @@ usage() {
     cat <<'USAGE'
 Usage: site_verify.sh --target <dir> [--install] [--context <n>]
 
-  --target <dir>   Project to verify. Must already have a package.json.
-  --install        Run `npm install` in the target first. Without it, the
+  -t, --target <dir>   Project to verify. Must already have a package.json.
+  -i, --install        Run `npm install` in the target first. Without it, the
                    install step still runs when the target has no
                    node_modules.
-  --context <n>    Source lines shown before and after each type error
+  -c, --context <n>    Source lines shown before and after each type error
                    (default 4).
 
 Steps, in order: type check, npm run build, npm run lint. The type check
@@ -35,9 +41,9 @@ HEAD_LINES=12
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --target)  TARGET_DIR="$2"; shift 2 ;;
-        --install) INSTALL=1; shift ;;
-        --context) CONTEXT="$2"; shift 2 ;;
+        -t|--target)  TARGET_DIR="$2"; shift 2 ;;
+        -i|--install) INSTALL=1; shift ;;
+        -c|--context) CONTEXT="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage; exit 1 ;;
     esac

@@ -294,8 +294,8 @@ def asset_base(dist: Path) -> str:
 class Server:
     """Serves `dist` at `base` on a free local port, with the single-page fallback."""
 
-    # Starts serving DIST at BASE on a free local port, in a background thread.
     def __init__(self, dist: Path, base: str):
+        """Starts serving DIST at BASE on a free local port, in a background thread."""
         root = dist.resolve()
         prefix = base if base.endswith('/') else base + '/'
 
@@ -304,9 +304,9 @@ class Server:
             def log_message(self, *_args):
                 pass
 
-            # Serves the file under BASE, else the single-page fallback; a path outside BASE gets a
-            # 404.
             def do_GET(self):
+                """Serves the file under BASE, else the single-page fallback; a path outside BASE gets a
+                404."""
                 path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
                 if not path.startswith(prefix):
                     self.send_error(404)
@@ -557,23 +557,23 @@ def render(found: list[Finding], widths: list[int], routes: list[str],
     return '\n'.join(short + tail), '\n'.join(full + tail) + '\n'
 
 
-# Parses ARGV and runs the audit; returns 0 when no unlisted difference remains and 1 on a
-# difference or a missing precondition.
 def main(argv: list[str]) -> int:
+    """Parses ARGV and runs the audit; returns 0 when no unlisted difference remains and 1 on a
+    difference or a missing precondition."""
     parser = argparse.ArgumentParser(description='Layout and type audit (see the module docstring).')
     parser.add_argument('old_tree', type=Path)
     parser.add_argument('new_tree', type=Path)
     parser.add_argument('profile', type=Path, nargs='?')
-    parser.add_argument('--tolerance', type=int, default=TOLERANCE)
-    parser.add_argument('--report', type=Path)
-    parser.add_argument('--chrome', help='path to a Chrome or Chromium binary; default is the one Playwright installed')
-    parser.add_argument('--no-sandbox', action='store_true')
-    parser.add_argument('--probe', action='append', default=[], metavar='SELECTOR',
+    parser.add_argument('-t', '--tolerance', type=int, default=TOLERANCE)
+    parser.add_argument('-r', '--report', type=Path)
+    parser.add_argument('-c', '--chrome', help='path to a Chrome or Chromium binary; default is the one Playwright installed')
+    parser.add_argument('-S', '--no-sandbox', action='store_true')
+    parser.add_argument('-p', '--probe', action='append', default=[], metavar='SELECTOR',
                         help='print computed padding, margin, position, top and height of the first match '
                              '(or the value of a --custom-property on the root); repeatable')
-    parser.add_argument('--no-crawl', action='store_true', help='audit only the routes the profile lists')
-    parser.add_argument('--facts', action='store_true', help='print the measurements the invariants read')
-    parser.add_argument('--extra-widths', default='', help='comma-separated widths added to the list')
+    parser.add_argument('-C', '--no-crawl', action='store_true', help='audit only the routes the profile lists')
+    parser.add_argument('-F', '--facts', action='store_true', help='print the measurements the invariants read')
+    parser.add_argument('-w', '--extra-widths', default='', help='comma-separated widths added to the list')
     args = parser.parse_args(argv)
     if 'LAYOUT_AUDIT_TOLERANCE' in os.environ:
         args.tolerance = int(os.environ['LAYOUT_AUDIT_TOLERANCE'])
