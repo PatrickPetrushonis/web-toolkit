@@ -78,7 +78,8 @@ and the files the manifest names. The React profiles also hold `tsconfig.json`, 
 `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`, `vite.config.ts` and a workflow under
 `.github/workflows/` (`deploy.yml`, or `deploy-cloudflare.yml` for `vite-react-cloudflare`).
 `astro-static` holds `tsconfig.json`, `eslint.config.js`, `.nvmrc`, `astro.config.mjs` and
-`src/content.config.ts`. Every profile except `vite-react` holds `scripts/check_styles.py`. A profile with
+`src/content.config.ts`. Every profile except `vite-react` holds `scripts/check_styles.py` and
+`scripts/check_styles.sh`. A profile with
 packs also holds the pack files and seeds under `src/` and `public/app/img/` (see Packs below), and
 `vite-react-themed` holds the shared SCSS under `src/styles/base/` and `src/styles/utilities/`.
 
@@ -128,7 +129,7 @@ afterward and each script refuses to start under `EUID 0`.
 | `site_css_check.sh` | One project, any profile, with `node_modules` | `record` builds the project and hashes the CSS it emits; `compare` builds again and checks the hashes against that record, under `logs/shared/css/` |
 | `site_images.py` | One or more projects, any profile | Converts each project's tracked PNG and JPEG images to WebP (a JPEG lossy at quality 78, a PNG lossless, the EXIF orientation applied, the longest edge capped at 2000 pixels) and rewrites every reference to them. It leaves an icon, a manifest entry, a share image, a file with no static reference, a file whose path a template or glob can build and an animated PNG alone, each with its reason in the report. A dry run unless `--apply`, which refuses a project with uncommitted changes and restores every file when a step fails; writes the report to `logs/site_images_<UTC timestamp>.txt` |
 | `lint.sh` | The toolkit's own scripts | Runs shellcheck at warning level over every `.sh` file under `scripts/` and a syntax check over every `.py` file; exits non-zero when one has a finding |
-| `check_scripts.sh` | Every repository under the projects directory | Runs `check_scripts.py`, which checks each tracked shell and Python script against the rules of `style_guide_script.md` that a program can decide, and writes one line per finding to `logs/check_scripts_<UTC time>.txt`; `-r` names the directory of repositories, `-q` writes the summary only, and a repository name limits the run. A script excuses a rule in its first 30 lines with `# check_scripts: skip RULE reason`. Exits 1 when a script has a finding |
+| `check_scripts.sh` | Every repository under the projects directory | Runs `check_scripts.py`, which checks each tracked shell and Python script against the rules of `docs/style_guide_script.md` that a program can decide, and writes one line per finding to `logs/check_scripts_<UTC time>.txt`; `-r` names the directory of repositories, `-q` writes the summary only, and a repository name limits the run. A script excuses a rule in its first 30 lines with `# check_scripts: skip RULE reason`. Exits 1 when a script has a finding |
 | `site_migrate.sh`, `layout_review.sh`, `layout_review_helper.py`, `color_audit.sh` | A site moving onto a profile | Migration phases and audits of a site against its original build; see "Migration and audit scripts" below |
 | `a11y_gather.sh`, `a11y_static.py`, `a11y_axe.py` | The sites named in `a11y_gather.sh` | Read-only WCAG 2.2 Level A and AA audit of each site's source and, with `-r`, of its built pages; see "Accessibility audit" below |
 
@@ -878,8 +879,8 @@ repeated here.
   --no-interactive`, from the profile's `scaffold_command`.
 - **Always-copy files:** `tsconfig.json`, `tsconfig.app.json`,
   `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`,
-  `.github/workflows/deploy-cloudflare.yml` and
-  `scripts/check_styles.py`.
+  `.github/workflows/deploy-cloudflare.yml`,
+  `scripts/check_styles.py` and `scripts/check_styles.sh`.
 - **Hand-authored:** `vite.config.ts`. `site_update.sh` warns and does not
   copy it, and checks that it contains `@vitejs/plugin-react`. It also
   flags any `outDir` setting, because the deploy uploads `./dist`
@@ -906,7 +907,8 @@ The `vite-react` baseline plus the shared SCSS library of the base site
 `configs/base/profiles/vite-react-themed/package.json`.
 
 - **Always-copy files:** those of `vite-react`, plus
-  `scripts/check_styles.py`, `src/styles/utilities/_functions.scss`,
+  `scripts/check_styles.py`, `scripts/check_styles.sh`,
+  `src/styles/utilities/_functions.scss`,
   `_helpers.scss`, `_index.scss`, `_mixins.scss`, `_themes.scss`, and
   `src/styles/base/_app-root.scss`, `_base.scss`, `_grid.scss`. `_app-root.scss` exists
   only in React sites.
