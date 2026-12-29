@@ -4,6 +4,7 @@
     "tsconfig.json",
     "eslint.config.js",
     ".nvmrc",
+    "scripts/check_styles.sh",
     "scripts/check_styles.py",
     "src/styles/base/_base.scss",
     "src/styles/base/_grid.scss",

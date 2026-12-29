@@ -7,6 +7,7 @@
     ".oxlintrc.json",
     ".nvmrc",
     ".github/workflows/deploy.yml",
+    "scripts/check_styles.sh",
     "scripts/check_styles.py",
     "src/styles/utilities/_functions.scss",
     "src/styles/utilities/_helpers.scss",
