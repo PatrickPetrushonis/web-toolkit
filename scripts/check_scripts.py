@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Checks every tracked shell and Python script in the repositories under ROOT against the rules of
-# style_guide_script.md that a program can decide, and reports one line per finding.
+# docs/style_guide_script.md of this repository that a program can decide, and reports one
+# line per finding.
 #
 #   scripts/check_scripts.py [-r ROOT] [-q] [REPO ...]
 #
@@ -339,7 +340,7 @@ def check_script(script):
 
 def parse_args():
     """Returns the arguments with root as an absolute Path."""
-    parser = argparse.ArgumentParser(description='Check scripts against style_guide_script.md.')
+    parser = argparse.ArgumentParser(description='Check against docs/style_guide_script.md.')
     parser.add_argument('-r', '--root', type=Path, default=SITE.parent,
                         help='directory that holds the repositories (default: the parent of '
                              'this repository)')
