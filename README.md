@@ -128,6 +128,7 @@ afterward and each script refuses to start under `EUID 0`.
 | `site_css_check.sh` | One project, any profile, with `node_modules` | `record` builds the project and hashes the CSS it emits; `compare` builds again and checks the hashes against that record, under `logs/shared/css/` |
 | `site_images.py` | One or more projects, any profile | Converts each project's tracked PNG and JPEG images to WebP (a JPEG lossy at quality 78, a PNG lossless, the EXIF orientation applied, the longest edge capped at 2000 pixels) and rewrites every reference to them. It leaves an icon, a manifest entry, a share image, a file with no static reference, a file whose path a template or glob can build and an animated PNG alone, each with its reason in the report. A dry run unless `--apply`, which refuses a project with uncommitted changes and restores every file when a step fails; writes the report to `logs/site_images_<UTC timestamp>.txt` |
 | `lint.sh` | The toolkit's own scripts | Runs shellcheck at warning level over every `.sh` file under `scripts/` and a syntax check over every `.py` file; exits non-zero when one has a finding |
+| `check_scripts.sh` | Every repository under the projects directory | Runs `check_scripts.py`, which checks each tracked shell and Python script against the rules of `style_guide_script.md` that a program can decide, and writes one line per finding to `logs/check_scripts_<UTC time>.txt`; `-r` names the directory of repositories, `-q` writes the summary only, and a repository name limits the run. A script excuses a rule in its first 30 lines with `# check_scripts: skip RULE reason`. Exits 1 when a script has a finding |
 | `site_migrate.sh`, `layout_review.sh`, `layout_review_helper.py`, `color_audit.sh` | A site moving onto a profile | Migration phases and audits of a site against its original build; see "Migration and audit scripts" below |
 | `a11y_gather.sh`, `a11y_static.py`, `a11y_axe.py` | The sites named in `a11y_gather.sh` | Read-only WCAG 2.2 Level A and AA audit of each site's source and, with `-r`, of its built pages; see "Accessibility audit" below |
 
@@ -536,8 +537,8 @@ manifest fails quietly.
 | Profile | `always_copy` | `hand_authored` |
 |---|---|---|
 | `vite-react` | `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`, `.github/workflows/deploy.yml` | `vite.config.ts` |
-| `astro-static` | `tsconfig.json`, `eslint.config.js`, `.nvmrc`, `scripts/check_styles.py` and the seven shared SCSS library files under `src/styles/base/` and `src/styles/utilities/` | `astro.config.mjs`, `src/content.config.ts` |
-| `vite-react-cloudflare` | `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`, `.github/workflows/deploy-cloudflare.yml`, `scripts/check_styles.py` | `vite.config.ts` |
+| `astro-static` | `tsconfig.json`, `eslint.config.js`, `.nvmrc`, `scripts/check_styles.py`, `scripts/check_styles.sh` and the seven shared SCSS library files under `src/styles/base/` and `src/styles/utilities/` | `astro.config.mjs`, `src/content.config.ts` |
+| `vite-react-cloudflare` | `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `.oxlintrc.json`, `.nvmrc`, `.github/workflows/deploy-cloudflare.yml`, `scripts/check_styles.py`, `scripts/check_styles.sh` | `vite.config.ts` |
 | `vite-react-themed` | see "vite-react-themed: baseline" below | `vite.config.ts` |
 
 `package.json` is merged field by field, never copied. The fields come from the manifest's optional
@@ -925,7 +926,7 @@ The prerendering profile: one `index.html` per route, each with its own `<head>`
 `configs/base/profiles/astro-static/package.json` and are not repeated here.
 
 - **Scaffold:** `npm create astro@latest`, from the profile's `scaffold_command`, which passes `--no-git`.
-- **Always-copy files:** `tsconfig.json`, `eslint.config.js`, `.nvmrc`, `scripts/check_styles.py` and the seven
+- **Always-copy files:** `tsconfig.json`, `eslint.config.js`, `.nvmrc`, `scripts/check_styles.py`, `scripts/check_styles.sh` and the seven
   shared SCSS library files under `src/styles/base/` and `src/styles/utilities/`.
 - **Hand-authored:** `astro.config.mjs` and `src/content.config.ts`. `site_update.sh` warns and does not copy
   them; the content-collection schema is per project.
