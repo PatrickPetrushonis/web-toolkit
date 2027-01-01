@@ -253,7 +253,7 @@ Thresholds: text 4.5:1 (3:1 for large text); 3:1 for visual information that ide
 - a fixed or sticky bar at the top: whether it covers the first text (`covered`) and where it ends (`bottom`); the number of rows the header's links and buttons occupy (`#header rows`); the number of rows of each wrapping flex container;
 - the font faces that loaded or failed (`#fonts`).
 
-It exits 1 when a `CHANGED` or `MISSING` line is not an `EXCEPTION`. `ADDED` lines are counted, not listed. It runs in `site_migrate.sh <site> verify` after the color audit and on its own as `site_migrate.sh <site> layout`, which needs the builds that `audit` leaves under `/tmp/color_audit_<site>/`.
+It exits 1 when a `CHANGED` or `MISSING` line is not an `EXCEPTION`. `ADDED` lines are counted, not listed. It runs in `site_migrate.sh <site> verify` after the color audit and on its own as `site_migrate.sh <site> layout`, which needs the builds that `audit` leaves under `logs/color_audit/<site>/`.
 
 **3.7.2** A difference that is intended is a row in the profile's `## 0.18 Layout audit exceptions`: a table whose first column is `` `item { property }` `` and whose second is the reason. `{ * }` covers every property of the item and `` `* { property }` `` covers that property of every item. A pipe inside an item (the text `a|b` of a logo) is written `\|`, because a table row splits on every unescaped pipe. A row ends with ` @LOW-HIGH` to cover only those widths, inclusive. A row for a difference that exists only at some widths MUST carry the range; a row without one covers every width and hides a regression elsewhere. The person approves each row (0.18).
 
